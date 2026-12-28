@@ -31,11 +31,12 @@ export function useReadAloud() {
   );
 
   const speak = useCallback(
-    (text: string, lang: 'en' | 'ur') => {
+    (text: string, lang: 'en' | 'ur', rate = 1) => {
       stop();
       const parts = splitSentences(text);
       parts.forEach((part, i) => {
         const utterance = new SpeechSynthesisUtterance(part);
+        utterance.rate = rate;
         utterance.lang = lang === 'ur' ? 'ur-PK' : 'en-US';
         const voice = voiceFor(lang);
         if (voice) utterance.voice = voice;

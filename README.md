@@ -3,11 +3,9 @@
 Paste a link or an article, get a short summary, read it in English or Urdu, have it read aloud, and find it again later.
 Built with Next.js, React, TypeScript and Tailwind CSS. It started as Assignment 2 of the Nexium AI-First Web Development internship.
 
-![English summary](docs/english.png)
+![Home page with the sentence map](docs/english.png)
 
-| Urdu, dark mode | Phone |
-| --- | --- |
-| ![Urdu summary](docs/urdu-dark.png) | <img src="docs/mobile.png" alt="Phone layout" width="240"> |
+![A summarized article](docs/summary.png)
 
 ## Features
 
@@ -15,8 +13,10 @@ Built with Next.js, React, TypeScript and Tailwind CSS. It started as Assignment
 - English and Urdu summaries with key points (Gemini)
 - Offline fallback that needs no key or account
 - Read aloud using the browser's speech voices
-- Searchable history, delete one or all, copy, download as Markdown
-- Light and dark themes, phone to desktop layout
+- Sentence map (three.js): every sentence of the article as a bar, with the ones the built-in scorer picks raised and readable
+- Searchable history, delete one or all, export all, copy, download as Markdown
+- Read aloud at three speeds
+- Light and dark themes (follows the system), phone to desktop layout
 
 ## Run it
 
@@ -49,7 +49,7 @@ Copy `.env.example` to `.env.local`. All values are optional.
 
 `NEXT_PUBLIC_SUPABASE_URL` is still accepted for the URL. The service role key must never be given a `NEXT_PUBLIC_` name.
 
-On hosts with a read-only or temporary disk (such as Vercel) configure Supabase, otherwise history is lost when the server restarts.
+The page also keeps the last 50 summaries in the browser, so history works on hosts with a temporary disk (such as Vercel) without a database. Configure Supabase to keep a server-side copy.
 
 ## API
 

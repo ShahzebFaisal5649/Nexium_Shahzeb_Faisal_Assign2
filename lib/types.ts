@@ -7,6 +7,12 @@ export interface LanguageSummary {
   keyPoints: string[];
 }
 
+/** One sentence of the article. `text` is kept only for the sentences the scorer picked. */
+export interface SentenceMark {
+  words: number;
+  text?: string;
+}
+
 export interface SummaryRecord {
   id: string;
   createdAt: string;
@@ -25,4 +31,6 @@ export interface SummaryRecord {
   /** Word-list lookups for key terms. Not a translation. */
   glossary: { en: string; ur: string }[];
   notice: string | null;
+  /** The article sentence by sentence, for the sentence map. Absent on older entries. */
+  map?: SentenceMark[];
 }

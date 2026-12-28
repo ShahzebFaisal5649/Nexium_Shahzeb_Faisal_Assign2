@@ -89,6 +89,7 @@ export async function summarize(input: Input, apiKey = process.env.GEMINI_API_KE
     wordCount,
     summaryWordCount: countWords([main.summary, ...main.keyPoints].join(' ')),
     ...result,
+    map: local.map,
   };
   return { record, text };
 }

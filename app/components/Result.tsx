@@ -8,7 +8,7 @@ const asText = (r: SummaryRecord, lang: 'en' | 'ur') => {
   return [s.title, '', s.summary, '', ...s.keyPoints.map((p) => `- ${p}`)].join('\n').trim();
 };
 
-function download(record: SummaryRecord) {
+export function markdown(record: SummaryRecord) {
   const parts = (['en', 'ur'] as const)
     .filter((lang) => record[lang])
     .map((lang) => {
@@ -16,9 +16,13 @@ function download(record: SummaryRecord) {
       return `# ${s.title}\n\n${s.summary}\n\n${s.keyPoints.map((p) => `- ${p}`).join('\n')}`;
     });
   if (record.url) parts.push(`Source: ${record.url}`);
+  return parts.join('\n\n---\n\n');
+}
+
+export function saveMarkdown(text: string, name: string) {
   const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([parts.join('\n\n---\n\n')], { type: 'text/markdown;charset=utf-8' }));
-  link.download = 'summary.md';
+  link.href = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }));
+  link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
@@ -26,9 +30,11 @@ function download(record: SummaryRecord) {
 export default function Result({ record }: { record: SummaryRecord }) {
   const [lang, setLang] = useState<'en' | 'ur'>(record.sourceLanguage);
   const [copied, setCopied] = useState('');
+  const [rate, setRate] = useState(1);
   const { supported, speaking, speak, stop, hasVoice } = useReadAloud();
   const summary = record[lang];
   const saved = Math.max(0, Math.round((record.wordCount - record.summaryWordCount) / 200));
+  const share = record.wordCount ? Math.min(100, Math.round((record.summaryWordCount / record.wordCount) * 100)) : 0;
 
   useEffect(() => stop, [lang, record.id, stop]);
   useEffect(() => setCopied(''), [lang]);
@@ -43,47 +49,28 @@ export default function Result({ record }: { record: SummaryRecord }) {
   }
 
   return (
-    <article className="card p-5 sm:p-7" aria-live="polite">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="tablist" aria-label="Summary language" className="flex gap-1 rounded-xl bg-stone-100 p-1 dark:bg-stone-800">
+    <article className="border-t-2 border-ink pt-3" aria-live="polite">
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-rule">
+        <div role="tablist" aria-label="Summary language" className="flex gap-5">
           <button role="tab" id="tab-en" aria-controls="summary-panel" aria-selected={lang === 'en'} className="tab" onClick={() => setLang('en')}>
             English
           </button>
-          <button role="tab" id="tab-ur" aria-controls="summary-panel" aria-selected={lang === 'ur'} className="tab" onClick={() => setLang('ur')}>
+          <button role="tab" id="tab-ur" aria-controls="summary-panel" aria-selected={lang === 'ur'} className="tab urdu !leading-8" onClick={() => setLang('ur')}>
             اردو
           </button>
         </div>
-        <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-          {record.engine === 'gemini' ? 'Written by Gemini' : 'Key sentences (offline)'}
-        </span>
+        <span className="kicker pb-2">{record.engine === 'gemini' ? 'Written by Gemini' : 'Key sentences (offline)'}</span>
       </div>
 
-      <dl className="mt-5 grid grid-cols-3 gap-2 text-center">
-        {[
-          ['Article', `${record.wordCount.toLocaleString()} words`],
-          ['Summary', `${record.summaryWordCount.toLocaleString()} words`],
-          ['Time saved', saved ? `about ${saved} min` : 'under 1 min'],
-        ].map(([label, value]) => (
-          <div key={label} className="rounded-xl bg-stone-100 px-2 py-3 dark:bg-stone-800">
-            <dt className="text-xs uppercase tracking-wide text-stone-500 dark:text-stone-400">{label}</dt>
-            <dd className="mt-1 text-sm font-semibold sm:text-base">{value}</dd>
-          </div>
-        ))}
-      </dl>
-
-      {record.notice && (
-        <p className="mt-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
-          {record.notice}
-        </p>
-      )}
+      {record.notice && <p className="mt-4 border-s-4 border-mark bg-raised px-4 py-3 text-base">{record.notice}</p>}
 
       <div id="summary-panel" role="tabpanel" aria-labelledby={`tab-${lang}`} className="mt-5">
         {summary ? (
           <div lang={lang} dir={lang === 'ur' ? 'rtl' : 'ltr'} className={lang === 'ur' ? 'urdu' : ''}>
-            <h2 className="text-xl font-bold sm:text-2xl">{summary.title}</h2>
-            <p className="mt-3 text-lg leading-relaxed [.urdu_&]:leading-[2.4]">{summary.summary}</p>
+            <h2 className="text-2xl font-semibold leading-tight [.urdu_&]:font-[inherit] [.urdu_&]:leading-[2] sm:text-3xl">{summary.title}</h2>
+            <p className="mt-4 max-w-[65ch] font-serif text-lg leading-relaxed [.urdu_&]:font-[inherit] [.urdu_&]:leading-[2.4]">{summary.summary}</p>
             {summary.keyPoints.length > 0 && (
-              <ul className="mt-4 space-y-2 border-s-4 border-emerald-600 ps-4">
+              <ul className="mt-5 max-w-[65ch] list-disc space-y-2 ps-5 marker:text-accent">
                 {summary.keyPoints.map((point) => (
                   <li key={point}>{point}</li>
                 ))}
@@ -91,16 +78,16 @@ export default function Result({ record }: { record: SummaryRecord }) {
             )}
           </div>
         ) : (
-          <div className="rounded-xl border border-dashed border-stone-300 p-5 text-sm text-stone-600 dark:border-stone-700 dark:text-stone-400">
+          <div className="border border-dashed border-rule p-5 text-base text-muted">
             <p>
               No {lang === 'ur' ? 'Urdu' : 'English'} version: translating needs a Gemini API key on the server.
               {record.glossary.length > 0 && ' Below are some key terms from a small built-in word list. This is not a translation.'}
             </p>
             {lang === 'ur' && record.glossary.length > 0 && (
-              <ul className="mt-3 flex flex-wrap gap-2">
+              <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-1">
                 {record.glossary.map((g) => (
-                  <li key={g.en} className="rounded-full bg-stone-100 px-3 py-1 dark:bg-stone-800">
-                    {g.en} · <span lang="ur" className="urdu">{g.ur}</span>
+                  <li key={g.en}>
+                    {g.en} · <span lang="ur" className="urdu text-ink">{g.ur}</span>
                   </li>
                 ))}
               </ul>
@@ -109,24 +96,32 @@ export default function Result({ record }: { record: SummaryRecord }) {
         )}
       </div>
 
-      <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-stone-200 pt-4 dark:border-stone-800">
+      <p className="mt-5 text-sm text-muted">
+        {record.wordCount.toLocaleString()} words down to {record.summaryWordCount.toLocaleString()} ({share}% of the length).
+        {saved ? ` About ${saved} min of reading saved.` : ''}
+      </p>
+
+      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-rule pt-4">
         {supported && (
-          <button className="btn" disabled={!summary} onClick={() => (speaking ? stop() : speak(asText(record, lang).replace(/^- /gm, ''), lang))}>
-            {speaking ? '■ Stop' : '▶ Read aloud'}
-          </button>
+          <>
+            <button className="btn" disabled={!summary} onClick={() => (speaking ? stop() : speak(asText(record, lang).replace(/^- /gm, ''), lang, rate))}>
+              {speaking ? 'Stop reading' : 'Read aloud'}
+            </button>
+            <select aria-label="Reading speed" className="field !w-auto !py-2 text-sm" value={rate} onChange={(e) => { stop(); setRate(Number(e.target.value)); }}>
+              <option value={0.8}>Slow</option>
+              <option value={1}>Normal</option>
+              <option value={1.3}>Fast</option>
+            </select>
+          </>
         )}
-        <button className="btn" disabled={!summary} onClick={copy}>
-          {copied || 'Copy'}
-        </button>
-        <button className="btn" onClick={() => download(record)}>Download .md</button>
+        <button className="btn" disabled={!summary} onClick={copy}>{copied || 'Copy'}</button>
+        <button className="btn" onClick={() => saveMarkdown(markdown(record), 'summary.md')}>Download .md</button>
         {record.url && (
-          <a className="btn" href={record.url} target="_blank" rel="noopener noreferrer">
-            Open original
-          </a>
+          <a className="btn" href={record.url} target="_blank" rel="noopener noreferrer">Open original</a>
         )}
       </div>
       {supported && summary && lang === 'ur' && !hasVoice('ur') && (
-        <p className="mt-2 text-xs text-stone-500">
+        <p className="mt-2 text-sm text-muted">
           No Urdu voice is installed on this device, so read aloud may be silent. Add one in your system language settings.
         </p>
       )}

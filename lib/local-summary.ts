@@ -67,7 +67,15 @@ export function localSummary(text: string, title: string, length: Length) {
   const inOrder = (list: typeof ranked) => [...list].sort((a, b) => a.index - b.index).map((s) => s.sentence);
   const summaryCount = Math.min(size.summary, picked.length);
 
+  const chosen = new Set(picked.map((p) => p.index));
+  // Capped so a very long article cannot bloat the stored record.
+  const map = sentences.slice(0, 220).map((sentence, index) => ({
+    words: Math.max(1, sentence.split(/\s+/).length),
+    ...(chosen.has(index) ? { text: sentence.slice(0, 400) } : {}),
+  }));
+
   return {
+    map,
     summary: inOrder(picked.slice(0, summaryCount)).join(' '),
     keyPoints: inOrder(picked.slice(summaryCount)),
     keywords: [...frequency.entries()]

@@ -4,33 +4,59 @@
 
 :root {
   color-scheme: light dark;
+  --paper: 251 251 249;
+  --raised: 255 255 255;
+  --ink: 22 27 30;
+  --muted: 88 96 102;
+  --rule: 214 217 214;
+  --accent: 13 92 99;
+  --on-accent: 255 255 255;
+  --mark: 255 231 138;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: 18 21 22;
+    --raised: 27 31 33;
+    --ink: 232 234 232;
+    --muted: 156 165 168;
+    --rule: 53 60 63;
+    --accent: 111 194 199;
+    --on-accent: 14 24 26;
+    --mark: 110 88 20;
+  }
 }
 
 @layer base {
   body {
-    @apply min-h-screen bg-stone-50 text-stone-900 antialiased dark:bg-stone-950 dark:text-stone-100;
-    font-family: ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif;
+    @apply min-h-screen bg-paper font-sans text-[17px] text-ink antialiased;
+  }
+  h1, h2, h3 {
+    @apply font-serif;
   }
   :focus-visible {
-    @apply outline outline-2 outline-offset-2 outline-emerald-500;
+    @apply outline outline-2 outline-offset-2 outline-accent;
   }
 }
 
 @layer components {
-  .card {
-    @apply rounded-2xl border border-stone-200 bg-white shadow-sm dark:border-stone-800 dark:bg-stone-900;
-  }
   .field {
-    @apply w-full rounded-xl border border-stone-300 bg-white px-4 py-3 text-base placeholder:text-stone-400 dark:border-stone-700 dark:bg-stone-950;
+    @apply w-full rounded-[3px] border border-rule bg-raised px-3 py-2.5 text-base text-ink placeholder:text-muted/70;
   }
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-stone-300 px-3 py-2 text-sm font-medium transition hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-stone-700 dark:hover:bg-stone-800;
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-[3px] border border-rule px-3 text-sm font-semibold hover:border-ink disabled:cursor-not-allowed disabled:opacity-45;
   }
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-6 py-3 font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-[3px] bg-accent px-6 font-semibold text-onaccent hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60;
   }
   .tab {
-    @apply rounded-lg px-4 py-2 text-sm font-medium text-stone-500 aria-selected:bg-white aria-selected:text-stone-900 aria-selected:shadow-sm dark:aria-selected:bg-stone-700 dark:aria-selected:text-white;
+    @apply -mb-px border-b-[3px] border-transparent px-1 pb-2 text-base font-semibold text-muted aria-selected:border-accent aria-selected:text-ink;
+  }
+  .link {
+    @apply text-sm text-muted underline underline-offset-4 hover:text-ink;
+  }
+  .kicker {
+    @apply text-sm font-semibold text-accent;
   }
   .urdu {
     font-family: 'Noto Nastaliq Urdu', 'Urdu Typesetting', serif;
