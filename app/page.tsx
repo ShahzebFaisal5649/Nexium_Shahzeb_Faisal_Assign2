@@ -1,5 +1,5 @@
-import Summarizer from './components/Summarizer';
+import Landing from './components/Landing';
 
 export default function Page() {
-  return <Summarizer />;
+  return <Landing />;
 }

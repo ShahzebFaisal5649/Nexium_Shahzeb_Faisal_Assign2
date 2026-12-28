@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { NextRequest } from 'next/server';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { SAMPLE_EN } from '@/app/components/sample';
+import { EXAMPLE_EN } from '@/lib/examples';
 import { summarize } from '@/lib/pipeline';
 import { FileStore, SupabaseStore, matches } from '@/lib/store';
 
@@ -37,7 +37,7 @@ const call = (method: 'GET' | 'DELETE', query: string, cookie: string) =>
 
 describe('API', () => {
   it('saves a summary that only its owner can see, search and delete', async () => {
-    const response = await post({ text: SAMPLE_EN });
+    const response = await post({ text: EXAMPLE_EN });
     expect(response.status).toBe(200);
     const cookie = response.headers.get('set-cookie')!.split(';')[0];
     const { record, saved } = await response.json();
@@ -59,7 +59,7 @@ describe('API', () => {
     ['no input', {}, {}, 400],
     ['both inputs', { url: 'https://example.com', text: 'x' }, {}, 400],
     ['a private URL', { url: 'http://169.254.169.254/' }, {}, 400],
-    ['another site', { text: SAMPLE_EN }, { origin: 'https://evil.example' }, 403],
+    ['another site', { text: EXAMPLE_EN }, { origin: 'https://evil.example' }, 403],
     ['a form post', 'text=a', { 'content-type': 'application/x-www-form-urlencoded' }, 415],
     ['too much text', { text: 'word '.repeat(30_000) }, {}, 413],
   ])('rejects %s', async (_name, body, headers, status) => {
@@ -79,7 +79,7 @@ describe('FileStore', () => {
   it('replaces the same source, keeps concurrent saves and survives a restart', async () => {
     const file = path.join(dir, 'store.json');
     const store = new FileStore(file);
-    const make = async (url: string) => ({ ...(await summarize({ text: SAMPLE_EN, length: 'short' }, '')).record, url });
+    const make = async (url: string) => ({ ...(await summarize({ text: EXAMPLE_EN, length: 'short' }, '')).record, url });
     const records = await Promise.all([make('https://a.example/1'), make('https://a.example/2'), make('https://a.example/1')]);
     await Promise.all(records.map((r) => store.save('me', r)));
     expect(await new FileStore(file).list('me')).toHaveLength(2);
@@ -111,7 +111,7 @@ describe('SupabaseStore (fake client)', () => {
     await store.remove('me', 'id1');
     await store.clear('me');
     expect(filters).toEqual([['owner', 'me'], ['owner', 'me'], ['id', 'id1'], ['owner', 'me']]);
-    const { record } = await summarize({ text: SAMPLE_EN, length: 'short' }, '');
+    const { record } = await summarize({ text: EXAMPLE_EN, length: 'short' }, '');
     await expect(store.save('me', record)).rejects.toThrow('boom');
   });
 });

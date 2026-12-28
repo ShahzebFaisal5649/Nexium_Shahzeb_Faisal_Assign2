@@ -1,7 +1,8 @@
 /**
  * History storage.
  *  - default: a JSON file (DATA_DIR, ./.data), falling back to memory on read-only hosts
- *  - Supabase when SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are set
+ *  - Postgres when DATABASE_URL or POSTGRES_URL is set (tables in the blog_summarizer schema)
+ *  - otherwise Supabase when SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are set
  *  - MongoDB additionally keeps the full article text when MONGODB_URI is set
  * Every row belongs to an anonymous owner, so visitors never see each other's history.
  */
@@ -10,9 +11,11 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { MongoClient } from 'mongodb';
-import type { SummaryRecord } from './types';
+import { getDb, type Db } from './db';
+import type { Meta, SummaryRecord } from './types';
 
 export const HISTORY_LIMIT = 100;
+export const ACCOUNT_LIMIT = 500;
 const TOTAL_LIMIT = 2000;
 
 export interface Store {
@@ -118,10 +121,78 @@ export class SupabaseStore implements Store {
   }
 }
 
+export class PostgresStore implements Store {
+  constructor(private db: () => Promise<Db>, private limit = HISTORY_LIMIT) {}
+
+  async save(owner: string, record: SummaryRecord) {
+    const { meta, ...plain } = record;
+    const db = await this.db();
+    await db.tx(async (query) => {
+      // A re-summarized article keeps the tags and notes already on it.
+      await query(
+        `insert into blog_summarizer.summaries (owner, id, source_key, record, meta, created_at)
+         values ($1, $2, $3, $4::jsonb, $5::jsonb, $6)
+         on conflict (owner, source_key) do update
+         set id = excluded.id, record = excluded.record, created_at = excluded.created_at`,
+        [owner, record.id, sourceKey(record), JSON.stringify(plain), JSON.stringify(meta ?? {}), record.createdAt],
+      );
+      await query(
+        `delete from blog_summarizer.summaries where owner = $1 and id in
+         (select id from blog_summarizer.summaries where owner = $1 order by created_at desc offset $2)`,
+        [owner, this.limit],
+      );
+    });
+  }
+  async list(owner: string) {
+    const rows = await (await this.db()).query(
+      'select record, meta from blog_summarizer.summaries where owner = $1 order by created_at desc limit $2',
+      [owner, this.limit],
+    );
+    return rows.map((row) =>
+      (Object.keys(row.meta).length ? { ...row.record, meta: row.meta } : row.record) as SummaryRecord,
+    );
+  }
+  /** Adds entries saved elsewhere. Never overwrites one the account already has. */
+  async importMany(owner: string, records: SummaryRecord[]) {
+    const db = await this.db();
+    let added = 0;
+    await db.tx(async (query) => {
+      for (const { meta, ...plain } of records) {
+        const rows = await query(
+          `insert into blog_summarizer.summaries (owner, id, source_key, record, meta, created_at)
+           values ($1, $2, $3, $4::jsonb, $5::jsonb, $6) on conflict do nothing returning id`,
+          [owner, plain.id, sourceKey(plain), JSON.stringify(plain), JSON.stringify(meta ?? {}), plain.createdAt],
+        );
+        added += rows.length;
+      }
+      await query(
+        `delete from blog_summarizer.summaries where owner = $1 and id in
+         (select id from blog_summarizer.summaries where owner = $1 order by created_at desc offset $2)`,
+        [owner, this.limit],
+      );
+    });
+    return added;
+  }
+  async setMeta(owner: string, id: string, meta: Meta) {
+    const rows = await (await this.db()).query(
+      'update blog_summarizer.summaries set meta = $3::jsonb where owner = $1 and id = $2 returning id',
+      [owner, id, JSON.stringify(meta)],
+    );
+    return rows.length > 0;
+  }
+  async remove(owner: string, id: string) {
+    await (await this.db()).query('delete from blog_summarizer.summaries where owner = $1 and id = $2', [owner, id]);
+  }
+  async clear(owner: string) {
+    await (await this.db()).query('delete from blog_summarizer.summaries where owner = $1', [owner]);
+  }
+}
+
 let store: Store | undefined;
 
 export function getStore(): Store {
   if (store) return store;
+  if (process.env.DATABASE_URL || process.env.POSTGRES_URL) return (store = new PostgresStore(() => getDb()!));
   const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   store = url && key
@@ -151,3 +222,6 @@ export async function archive(action: (collection: NonNullable<Awaited<ReturnTyp
     console.error('MongoDB archive failed:', (error as Error).message);
   }
 }
+
+/** Where signed-in history lives. Only call with a signed-in owner. */
+export const accountStore = () => new PostgresStore(() => getDb()!, ACCOUNT_LIMIT);

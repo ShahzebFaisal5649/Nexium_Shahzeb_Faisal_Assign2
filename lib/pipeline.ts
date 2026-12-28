@@ -65,7 +65,7 @@ export async function summarize(input: Input, apiKey = process.env.GEMINI_API_KE
   }
 
   if (!result) {
-    const why = failed ? 'Gemini could not be reached' : 'No Gemini key is configured';
+    const why = failed ? 'Gemini could not be reached' : 'Written summaries are not enabled on this server';
     result = {
       engine: 'local',
       en: sourceLanguage === 'en' ? extract : null,

@@ -69,8 +69,11 @@ export function localSummary(text: string, title: string, length: Length) {
 
   const chosen = new Set(picked.map((p) => p.index));
   // Capped so a very long article cannot bloat the stored record.
+  const scores = new Map(ranked.map((r) => [r.index, r.score]));
+  const top = Math.max(0.001, ranked[0]?.score ?? 0);
   const map = sentences.slice(0, 220).map((sentence, index) => ({
     words: Math.max(1, sentence.split(/\s+/).length),
+    score: Math.round((scores.get(index)! / top) * 100) / 100,
     ...(chosen.has(index) ? { text: sentence.slice(0, 400) } : {}),
   }));
 

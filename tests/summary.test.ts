@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SAMPLE_EN, SAMPLE_UR } from '@/app/components/sample';
+import { EXAMPLE_EN, EXAMPLE_UR } from '@/lib/examples';
 import { extractArticle } from '@/lib/extract';
 import { glossaryFor } from '@/lib/glossary';
 import { localSummary } from '@/lib/local-summary';
@@ -39,8 +39,8 @@ describe('extractArticle', () => {
 
 describe('text helpers', () => {
   it('detects Urdu and English', () => {
-    expect(detectLanguage(SAMPLE_UR)).toBe('ur');
-    expect(detectLanguage(SAMPLE_EN)).toBe('en');
+    expect(detectLanguage(EXAMPLE_UR)).toBe('ur');
+    expect(detectLanguage(EXAMPLE_EN)).toBe('en');
   });
   it('splits Urdu sentences and keeps abbreviations together', () => {
     expect(splitSentences('یہ پہلا ہے۔ یہ دوسرا ہے۔')).toHaveLength(2);
@@ -50,14 +50,14 @@ describe('text helpers', () => {
 
 describe('localSummary', () => {
   it('returns unchanged sentences from the article, fewer than the original', () => {
-    const { summary, keyPoints } = localSummary(SAMPLE_EN, 'rooftop garden', 'medium');
-    const original = splitSentences(SAMPLE_EN);
+    const { summary, keyPoints } = localSummary(EXAMPLE_EN, 'rooftop garden', 'medium');
+    const original = splitSentences(EXAMPLE_EN);
     const chosen = [...splitSentences(summary), ...keyPoints];
     expect(chosen.every((s) => original.includes(s))).toBe(true);
     expect(chosen.length).toBeLessThan(original.length);
   });
   it('gets longer with the length setting', () => {
-    const size = (l: 'short' | 'long') => localSummary(SAMPLE_EN, '', l).summary.length;
+    const size = (l: 'short' | 'long') => localSummary(EXAMPLE_EN, '', l).summary.length;
     expect(size('long')).toBeGreaterThan(size('short'));
   });
   it('only looks up words that are in the list', () => {
@@ -67,14 +67,14 @@ describe('localSummary', () => {
 
 describe('summarize without a key', () => {
   it('gives an English extract and no invented Urdu', async () => {
-    const { record } = await summarize({ text: SAMPLE_EN, length: 'medium' }, '');
+    const { record } = await summarize({ text: EXAMPLE_EN, length: 'medium' }, '');
     expect(record).toMatchObject({ engine: 'local', sourceLanguage: 'en', ur: null });
     expect(record.title).toBe('How a rooftop garden cooled one small office');
     expect(record.notice).toMatch(/cannot translate into Urdu/);
     expect(record.summaryWordCount).toBeLessThan(record.wordCount);
   });
   it('summarizes Urdu text in Urdu', async () => {
-    const { record } = await summarize({ text: SAMPLE_UR, length: 'short' }, '');
+    const { record } = await summarize({ text: EXAMPLE_UR, length: 'short' }, '');
     expect(record.en).toBeNull();
     expect(detectLanguage(record.ur!.summary)).toBe('ur');
   });
@@ -90,7 +90,7 @@ describe('summarize with Gemini (mocked)', () => {
   it('returns both languages and keeps the key out of the URL', async () => {
     const fetchMock = vi.fn(async () => reply(JSON.stringify({ en: part, ur: part })));
     vi.stubGlobal('fetch', fetchMock);
-    const { record } = await summarize({ text: SAMPLE_EN, length: 'medium' }, 'test-key');
+    const { record } = await summarize({ text: EXAMPLE_EN, length: 'medium' }, 'test-key');
     expect(record).toMatchObject({ engine: 'gemini', en: part, ur: part, notice: null });
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).not.toContain('test-key');
@@ -103,7 +103,7 @@ describe('summarize with Gemini (mocked)', () => {
   ])('falls back honestly on %s', async (_name, response) => {
     vi.stubGlobal('fetch', vi.fn(async () => response()));
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const { record } = await summarize({ text: SAMPLE_EN, length: 'medium' }, 'test-key');
+    const { record } = await summarize({ text: EXAMPLE_EN, length: 'medium' }, 'test-key');
     expect(record.engine).toBe('local');
     expect(record.notice).toMatch(/could not be reached/);
   });

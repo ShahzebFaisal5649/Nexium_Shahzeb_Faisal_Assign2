@@ -11,6 +11,28 @@ export interface LanguageSummary {
 export interface SentenceMark {
   words: number;
   text?: string;
+  /** How representative the built-in scorer found it, 0 to 1. Absent on older entries. */
+  score?: number;
+}
+
+/** What the reader adds to a saved summary. */
+export interface Meta {
+  tags: string[];
+  collection: string | null;
+  note: string;
+  starred: boolean;
+  read: boolean;
+}
+
+export interface Collection {
+  id: string;
+  name: string;
+}
+
+export interface User {
+  name: string;
+  email: string;
+  createdAt: string;
 }
 
 export interface SummaryRecord {
@@ -33,4 +55,5 @@ export interface SummaryRecord {
   notice: string | null;
   /** The article sentence by sentence, for the sentence map. Absent on older entries. */
   map?: SentenceMark[];
+  meta?: Meta;
 }

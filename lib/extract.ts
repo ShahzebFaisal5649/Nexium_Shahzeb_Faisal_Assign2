@@ -14,6 +14,20 @@ const SKIP = new Set([
 const NOISE = /(^|[\s_-])(ad|ads|advert|sidebar|comments?|share|social|related|newsletter|cookie|promo|breadcrumbs?)([\s_-]|$)/i;
 const BLOCK = new Set(['p', 'li', 'blockquote', 'h2', 'h3', 'h4', 'pre']);
 
+/**
+ * Layout classes such as "has-sidebar" or "no-comments" describe a wrapper, not a sidebar,
+ * and a box that holds the article is never noise whatever it is called.
+ */
+function isNoise(el: Tree.Element) {
+  const names = `${attr(el, 'class')} ${attr(el, 'id')}`.split(/\s+/);
+  if (!names.some((n) => !/^(has|with|no|without)[_-]/i.test(n) && NOISE.test(n))) return false;
+  let holdsArticle = false;
+  walk(el, (child) => {
+    if (isElement(child) && (child.tagName === 'article' || child.tagName === 'main' || child.tagName === 'h1')) holdsArticle = true;
+  });
+  return !holdsArticle;
+}
+
 const isElement = (node: Tree.Node): node is Tree.Element => 'tagName' in node;
 const attr = (el: Tree.Element, name: string) => el.attrs.find((a) => a.name === name)?.value ?? '';
 // Also drops footnote markers such as [12].
@@ -66,7 +80,7 @@ export function extractArticle(html: string): Article {
     if (isElement(node)) {
       const name = node.tagName;
       if (SKIP.has(name)) continue;
-      if (name !== 'html' && name !== 'body' && NOISE.test(`${attr(node, 'class')} ${attr(node, 'id')}`)) continue;
+      if (name !== 'html' && name !== 'body' && name !== 'article' && name !== 'main' && isNoise(node)) continue;
       if (name === 'article') container = 'article';
       else if (name === 'main' && container === 'body') container = 'main';
       if (BLOCK.has(name)) {

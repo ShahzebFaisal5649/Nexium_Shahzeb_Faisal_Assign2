@@ -1,8 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { identity } from '@/lib/auth';
 import { UserError } from '@/lib/errors';
-import { assertSameOrigin, clientIp, errorResponse, rateLimit, readJson, visitor } from '@/lib/http';
+import { assertSameOrigin, clientIp, errorResponse, rateLimit, readJson } from '@/lib/http';
 import { MAX_TEXT, summarize, type Input } from '@/lib/pipeline';
-import { archive, getStore, sourceKey } from '@/lib/store';
+import { accountStore, archive, getStore, sourceKey } from '@/lib/store';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -24,14 +25,17 @@ export async function POST(request: NextRequest) {
     rateLimit('all', 120);
     const input = toInput(await readJson(request, MAX_TEXT * 4));
     const { record, text } = await summarize(input);
-    const who = visitor(request);
 
     let saved = true;
+    // If the account cannot be checked the summary is still returned, just not saved.
+    let who: Awaited<ReturnType<typeof identity>> | null = null;
     try {
-      await getStore().save(who.owner, record);
+      who = await identity(request);
+      const { owner } = who;
+      await (who.account ? accountStore() : getStore()).save(owner, record);
       await archive((articles) =>
         articles.updateOne(
-          { owner: who.owner, sourceKey: sourceKey(record) },
+          { owner, sourceKey: sourceKey(record) },
           { $set: { recordId: record.id, url: record.url, title: record.title, text, savedAt: new Date() } },
           { upsert: true },
         ),
@@ -40,7 +44,8 @@ export async function POST(request: NextRequest) {
       console.error('Could not save to history:', (error as Error).message);
       saved = false;
     }
-    return who.attach(NextResponse.json({ record, saved }));
+    const response = NextResponse.json({ record, saved, account: who?.account ?? false });
+    return who ? who.attach(response) : response;
   } catch (error) {
     return errorResponse(error);
   }

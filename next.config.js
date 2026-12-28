@@ -19,6 +19,8 @@ module.exports = {
   poweredByHeader: false,
   devIndicators: false,
   turbopack: { root: __dirname },
+  // PGlite (local database) ships its own wasm files and must not be bundled.
+  serverExternalPackages: ['@electric-sql/pglite'],
   async headers() {
     return [
       {
