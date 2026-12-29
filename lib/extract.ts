@@ -55,6 +55,17 @@ function textOf(node: Tree.Node): string {
   return clean(out);
 }
 
+function linkedShare(node: Tree.Node, text: string) {
+  let linked = 0;
+  walk(node, (child) => {
+    if (isElement(child) && child.tagName === 'a') {
+      linked += textOf(child).length;
+      return false;
+    }
+  });
+  return linked / text.length;
+}
+
 export function extractArticle(html: string): Article {
   const document = parse(html);
   const meta = new Map<string, string>();
@@ -85,7 +96,8 @@ export function extractArticle(html: string): Article {
       else if (name === 'main' && container === 'body') container = 'main';
       if (BLOCK.has(name)) {
         const text = textOf(node);
-        if (text) blocks.push({ text: /[.!?۔؟:]["')\]]?$/.test(text) ? text : `${text}.`, container });
+        // A block that is nearly all links is a menu or a "read more" list, not prose.
+        if (text && linkedShare(node, text) < 0.75) blocks.push({ text: /[.!?۔؟:]["')\]]?$/.test(text) ? text : `${text}.`, container });
         continue;
       }
     }

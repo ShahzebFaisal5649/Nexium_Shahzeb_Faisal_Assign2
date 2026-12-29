@@ -48,6 +48,9 @@ export interface FetchOptions {
   allowAnyPort?: boolean;
   timeoutMs?: number;
   maxBytes?: number;
+  /** Content types to accept; web pages and text by default. */
+  types?: RegExp;
+  accept?: string;
 }
 
 const NOT_PUBLIC = 'That address is not a public website, so it cannot be fetched.';
@@ -104,7 +107,7 @@ function requestOnce(url: URL, options: FetchOptions, signal: AbortSignal): Prom
         lookup: guardedLookup(options) as never,
         headers: {
           'user-agent': 'BlogSummarizer/2.0',
-          accept: 'text/html,application/xhtml+xml,text/plain;q=0.8',
+          accept: options.accept ?? 'text/html,application/xhtml+xml,text/plain;q=0.8',
           'accept-encoding': 'gzip, br',
         },
       },
@@ -172,7 +175,7 @@ export async function safeFetch(input: string, options: FetchOptions = {}): Prom
         throw new UserError(why, 422);
       }
       const contentType = String(res.headers['content-type'] ?? '').toLowerCase();
-      if (!/^(text\/html|application\/xhtml\+xml|text\/plain)/.test(contentType)) {
+      if (!(options.types ?? /^(text\/html|application\/xhtml\+xml|text\/plain)/).test(contentType)) {
         res.destroy();
         throw new UserError('That address is not a web page or text file.', 422);
       }

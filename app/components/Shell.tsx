@@ -5,15 +5,17 @@ import { useEffect, useRef, useState } from 'react';
 import { searchHistory } from '@/lib/browser-history';
 import { useLibrary } from './library';
 import { chooseTheme } from './theme';
-import { Icon, Logo } from './ui';
+import { Logo, Today } from './ui';
 
 const NAV = [
-  ['/app', 'Summarize', 'plus'],
-  ['/app/library', 'Library', 'library'],
-  ['/app/collections', 'Collections', 'folder'],
-  ['/app/compare', 'Compare', 'compare'],
-  ['/app/stats', 'Statistics', 'chart'],
-  ['/app/settings', 'Settings', 'settings'],
+  ['/app', 'Summarize'],
+  ['/app/wire', 'The Wire'],
+  ['/app/library', 'Library'],
+  ['/app/collections', 'Collections'],
+  ['/app/edition', 'Front page'],
+  ['/app/compare', 'Compare'],
+  ['/app/stats', 'Statistics'],
+  ['/app/settings', 'Settings'],
 ] as const;
 
 function CommandPalette({ close }: { close: () => void }) {
@@ -98,48 +100,35 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const current = (href: string) =>
     path === href || (href !== '/app' && path.startsWith(href)) || (href === '/app/library' && path.startsWith('/app/item')) ? 'page' : undefined;
 
-  const account = !ready ? null : user ? (
-    <Link href="/app/settings" className="flex min-w-0 items-center gap-2 text-sm font-semibold">
-      <Icon name="user" /> <span className="truncate">{user.name}</span>
-    </Link>
-  ) : (
-    <Link href="/signin" className="flex items-center gap-2 text-sm font-semibold">
-      <Icon name="user" /> Sign in
-    </Link>
-  );
-
   return (
-    <div className="shell">
-      <header className="side">
-        <div className="flex items-center justify-between gap-2 px-4 py-2 lg:px-0 lg:py-0">
-          <Logo />
-          <div className="flex items-center lg:hidden">
-            <button className="icon-btn" onClick={() => setPalette(true)} aria-label="Search and commands">
-              <Icon name="search" />
-            </button>
-            <span className="max-w-[9rem] [&_span]:max-sm:hidden">{account}</span>
-          </div>
+    <>
+      <header className="mast">
+        <div className="mast-strip">
+          <span className="min-w-0 max-sm:hidden"><Today /></span>
+          <button onClick={() => setPalette(true)} aria-label="Search and commands">
+            Search<span className="max-md:hidden"> (Ctrl K)</span>
+          </button>
+          {!ready ? <span /> : user ? (
+            <Link href="/app/settings" className="max-w-[45vw] truncate">{user.name}</Link>
+          ) : (
+            <Link href="/signin">Sign in</Link>
+          )}
         </div>
-        <button className="btn mt-5 !justify-between text-muted max-lg:!hidden" onClick={() => setPalette(true)}>
-          <span className="flex items-center gap-2"><Icon name="search" size={16} /> Search</span>
-          <kbd className="text-xs">Ctrl K</kbd>
-        </button>
-        <nav aria-label="Library">
-          {NAV.map(([href, label, icon]) => (
+        <div className="wrap flex justify-center"><Logo small /></div>
+      </header>
+      <div className="section-bar">
+        <nav aria-label="Sections">
+          {NAV.map(([href, label]) => (
             <Link key={href} href={href} className="nav-link" aria-current={current(href)}>
-              <Icon name={icon} size={17} />
               {label}
-              {href === '/app/library' && items.length > 0 && <span className="ms-auto ps-1 text-xs tabular-nums max-lg:hidden">{items.length}</span>}
+              {href === '/app/library' && items.length > 0 && <span className="nav-count">{items.length}</span>}
             </Link>
           ))}
         </nav>
-        <div className="mt-auto border-t border-line pt-3 max-lg:hidden">
-          {account}
-          <p className="mt-1 text-xs text-muted">{user ? 'Saved to your account' : 'Saved on this device'}</p>
-        </div>
-      </header>
+      </div>
       <main className="min-w-0">{children}</main>
+      <p className="no-print wrap pb-6 pt-2 text-center font-sans text-xs text-muted">{user ? 'Saved to your account' : 'Saved on this device'}</p>
       {palette && <CommandPalette close={() => setPalette(false)} />}
-    </div>
+    </>
   );
 }

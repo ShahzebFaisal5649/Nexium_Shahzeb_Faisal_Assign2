@@ -180,11 +180,22 @@ export class PostgresStore implements Store {
     );
     return rows.length > 0;
   }
+  /** Deleting a summary also takes down its public link. */
   async remove(owner: string, id: string) {
-    await (await this.db()).query('delete from blog_summarizer.summaries where owner = $1 and id = $2', [owner, id]);
+    await (await this.db()).tx(async (query) => {
+      await query(
+        `delete from blog_summarizer.shares where owner = $1 and source_key in
+         (select source_key from blog_summarizer.summaries where owner = $1 and id = $2)`,
+        [owner, id],
+      );
+      await query('delete from blog_summarizer.summaries where owner = $1 and id = $2', [owner, id]);
+    });
   }
   async clear(owner: string) {
-    await (await this.db()).query('delete from blog_summarizer.summaries where owner = $1', [owner]);
+    await (await this.db()).tx(async (query) => {
+      await query('delete from blog_summarizer.shares where owner = $1', [owner]);
+      await query('delete from blog_summarizer.summaries where owner = $1', [owner]);
+    });
   }
 }
 

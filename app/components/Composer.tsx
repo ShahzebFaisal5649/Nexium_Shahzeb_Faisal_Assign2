@@ -52,7 +52,7 @@ export default function Composer({ onDone }: { onDone: (record: SummaryRecord) =
         <input className="field field-lg" type="url" inputMode="url" maxLength={2048} aria-label="Article address" placeholder="https://example.com/blog/article" value={url} onChange={(e) => setUrl(e.target.value)} />
       ) : (
         <>
-          <textarea className="field h-44 resize-y font-serif" dir="auto" maxLength={100_000} aria-label="Article text" placeholder="Paste an article in English or Urdu. The first line can be its title." value={text} onChange={(e) => setText(e.target.value)} />
+          <textarea className="field h-44 resize-y !font-serif" dir="auto" maxLength={100_000} aria-label="Article text" placeholder="Paste an article in English or Urdu. The first line can be its title." value={text} onChange={(e) => setText(e.target.value)} />
           <p className="mt-1 text-sm text-muted">{words.toLocaleString()} words{words > 0 && words < 40 ? ', at least 40 are needed' : ''}. Ctrl+Enter summarizes.</p>
         </>
       )}

@@ -1,22 +1,26 @@
 'use client';
 /**
- * Scroll story: a real article, scored by the built-in scorer in the browser. Its sentences
- * sit on a page, rise by score, then the picked ones leave the page and stack into a summary.
+ * Scroll story with a real article: it lies on the desk as a printed sheet, every
+ * sentence is weighed by the built-in scorer, then the picked ones are cut out and
+ * pasted up as the summary.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { EXAMPLE_EN } from '@/lib/examples';
 import { localSummary } from '@/lib/local-summary';
+import { splitSentences } from '@/lib/text';
 import { useTheme } from '../theme';
-import { ease, fit, material, mount } from './stage';
+import { BODY, canvas as makeCanvas, desk, fontsReady, grain, INK, pen, RED, SANS, sheet, texture, typeset } from './paper';
+import { ease, fit, mount } from './stage';
 
 const STEPS = [
-  { title: 'The article is split into sentences', body: 'Each bar is one sentence of the article on the page, drawn as long as its word count.' },
-  { title: 'Every sentence is scored', body: 'Words the article keeps returning to, words from its title and the opening lines all raise a sentence. Taller means more representative.' },
-  { title: 'The strongest ones become the summary', body: 'Picked sentences leave the page and stack in reading order. Near repeats are dropped, so each one adds something.' },
+  { title: 'The article is split into sentences', body: 'This is a short example article, set in type as it would be printed.' },
+  { title: 'Every sentence is weighed', body: 'Words the article keeps returning to, words from its title and the opening lines all raise a sentence. A taller block means more representative.' },
+  { title: 'The strongest are cut out', body: 'Picked sentences leave the page and are pasted up in reading order. Near repeats are dropped, so each one adds something.' },
 ];
 
-const WIDTH = 6;
+const SHEET = 4.8;
+const CARD = 4.2;
 
 export default function Story() {
   const section = useRef<HTMLDivElement>(null);
@@ -26,9 +30,11 @@ export default function Story() {
   const [step, setStep] = useState(0);
   const [failed, setFailed] = useState(false);
   const theme = useTheme();
-  const { map, summary } = useMemo(() => {
+  const { map, sentences, summary, title } = useMemo(() => {
     const [title, ...body] = EXAMPLE_EN.split('\n');
-    return localSummary(body.join('\n'), title, 'medium');
+    const result = localSummary(body.join('\n'), title!, 'medium');
+    const texts = splitSentences(body.join('\n'));
+    return { ...result, title: title!, sentences: result.map.map((m, i) => ({ words: m.words, text: texts[i]! })) };
   }, []);
 
   useEffect(() => {
@@ -36,7 +42,7 @@ export default function Story() {
       const box = section.current!.getBoundingClientRect();
       const span = box.height - window.innerHeight;
       progress.current = Math.min(1, Math.max(0, -box.top / Math.max(1, span)));
-      setStep(progress.current < 0.3 ? 0 : progress.current < 0.66 ? 1 : 2);
+      setStep(progress.current < 0.25 ? 0 : progress.current < 0.58 ? 1 : 2);
       wake.current();
     };
     onScroll();
@@ -50,81 +56,95 @@ export default function Story() {
 
   useEffect(() => {
     const cleanup = mount(host.current!, (stage) => {
-      const { scene, camera, colors, still } = stage;
+      const { scene, camera, still, dark } = stage;
       wake.current = stage.wake;
       const group = new THREE.Group();
       scene.add(group);
+      group.add(desk(dark, -0.2));
 
-      // Lay the sentences out as lines of text.
-      const perLine = 30;
-      const unit = WIDTH / perLine;
-      const rowH = 0.3;
-      const bars: { x: number; row: number; w: number; index: number }[] = [];
-      let row = 0;
-      let used = 0;
-      map.forEach((mark, index) => {
-        let left = mark.words;
-        while (left > 0) {
-          const take = Math.min(left, perLine - used);
-          bars.push({ x: used * unit, row, w: take * unit, index });
-          used += take;
-          left -= take;
-          if (used >= perLine) (row++, (used = 0));
-        }
-      });
-      const rows = row + (used ? 1 : 0);
-      const height = rows * rowH;
+      const page = typeset(sentences, title, 'Example article');
+      const pageMap = texture(page.element);
+      const depth = (SHEET * page.height) / page.width;
+      const paper = sheet(SHEET, depth, pageMap);
+      group.add(paper.mesh);
+      const writing = pen();
+      writing.position.set(-SHEET / 2 - 0.35, -0.9, 0.02);
+      writing.rotation.z = 1.72;
+      group.add(writing);
+      const unit = SHEET / page.width;
 
-      const page = new THREE.Mesh(new THREE.BoxGeometry(WIDTH + 0.7, height + 0.7, 0.16), material(colors.surface, 0.9));
-      page.position.z = -0.14;
-      page.receiveShadow = true;
-      group.add(page);
+      const blocks = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.15 }), page.words.length);
+      blocks.castShadow = true;
+      blocks.frustumCulled = false;
+      group.add(blocks);
+      page.words.forEach((w, i) => blocks.setColorAt(i, new THREE.Color(map[w.sentence]!.text ? '#c92b16' : '#3a3835')));
+      const dummy = new THREE.Object3D();
 
-      // The summary card: picked sentences stacked line by line, in reading order.
+      // Each clipping is its own small sheet carrying the full sentence.
       const picked = map.flatMap((m, i) => (m.text ? [i] : []));
-      const slots = new Map<string, { x: number; y: number; w: number }>();
-      let line = 0;
-      for (const index of picked) {
-        let left = map[index].words;
-        let part = 0;
-        while (left > 0) {
-          const take = Math.min(left, 18);
-          slots.set(`${index}:${part++}`, { x: -18 * unit / 2 + (take * unit) / 2, y: 0 - line * rowH, w: take * unit });
-          left -= take;
-          line++;
-        }
-        line += 0.6;
-      }
-      const cardH = line * rowH;
-      const card = new THREE.Mesh(new THREE.BoxGeometry(18 * unit + 0.6, cardH + 0.4, 0.12), material(colors.surface, 0.8));
-      card.castShadow = card.receiveShadow = true;
-      group.add(card);
-
-      // A sentence split over page lines is re-cut into card lines: one mesh per card line.
-      const box = new THREE.BoxGeometry(1, 1, 1);
-      const meshes: THREE.Mesh[] = [];
-      for (const bar of bars.filter((b) => !map[b.index].text)) {
-        const mesh = new THREE.Mesh(box, material(colors.line));
-        mesh.userData = { from: bar, to: null };
-        meshes.push(mesh);
-      }
-      for (const index of picked) {
-        const own = bars.filter((b) => b.index === index);
-        const lines = [...slots.keys()].filter((k) => k.startsWith(`${index}:`));
-        for (let i = 0; i < Math.max(own.length, lines.length); i++) {
-          const mesh = new THREE.Mesh(box, material(colors.accent, 0.45));
-          mesh.userData = { from: own[Math.min(i, own.length - 1)], to: slots.get(lines[Math.min(i, lines.length - 1)]), order: picked.indexOf(index) };
-          meshes.push(mesh);
-        }
-      }
-      for (const mesh of meshes) {
+      const textures: THREE.Texture[] = [];
+      const clips = picked.map((index) => {
+        const [element, g] = makeCanvas(900, 40);
+        const paint = () => {
+          g.font = `400 34px ${BODY}`;
+          const lines: string[] = [''];
+          for (const word of sentences[index]!.text.split(' ')) {
+            const next = `${lines[lines.length - 1]} ${word}`.trim();
+            if (g.measureText(next).width > 840 && lines[lines.length - 1]) lines.push(word);
+            else lines[lines.length - 1] = next;
+          }
+          element.height = lines.length * 46 + 30;
+          grain(g, element.width, element.height, '#fdfdfb');
+          g.fillStyle = RED;
+          g.fillRect(0, 0, 14, element.height);
+          g.fillStyle = INK;
+          g.font = `400 34px ${BODY}`;
+          lines.forEach((text, i) => g.fillText(text, 38, 50 + i * 46));
+        };
+        paint();
+        const map3d = texture(element);
+        textures.push(map3d);
+        const height = (CARD * element.height) / element.width;
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 0.02), new THREE.MeshStandardMaterial({ map: map3d, roughness: 0.92 }));
         mesh.castShadow = mesh.receiveShadow = true;
         group.add(mesh);
-      }
+        const first = page.words.find((w) => w.sentence === index)!;
+        return { mesh, index, paint, map3d, element, height, from: first };
+      });
 
-      const plain = colors.line.clone();
-      let at = still ? 1 : progress.current;
+      const [headElement, hg] = makeCanvas(900, 120);
+      const paintHead = () => {
+        grain(hg, 900, 120, '#fdfdfb');
+        hg.fillStyle = INK;
+        hg.fillRect(30, 18, 840, 8);
+        hg.font = `800 38px ${SANS}`;
+        hg.textAlign = 'center';
+        hg.fillText('THE SUMMARY', 450, 85);
+      };
+      const headMap = texture(headElement);
+      textures.push(headMap);
+      const card = new THREE.Mesh(new THREE.BoxGeometry(CARD, (CARD * 120) / 900, 0.02), new THREE.MeshStandardMaterial({ map: headMap, roughness: 0.92 }));
+      card.castShadow = true;
+      group.add(card);
+
+      let drawn = '';
+      let inked = false;
       let wide = true;
+      let at = still ? 1 : progress.current;
+      let age = still ? 10 : 0;
+      fontsReady().then(() => {
+        for (const c of clips) {
+          c.paint();
+          c.map3d.dispose();
+          c.map3d.needsUpdate = true;
+          c.height = (CARD * c.element.height) / c.element.width;
+        }
+        paintHead();
+        headMap.needsUpdate = true;
+        inked = true;
+        drawn = '';
+        stage.wake();
+      });
 
       return {
         resize(w) {
@@ -132,45 +152,71 @@ export default function Story() {
         },
         frame(dt) {
           const goal = progress.current;
-          at = still ? goal : ease(at, goal, dt, 6);
-          const rise = THREE.MathUtils.smoothstep(at, 0.14, 0.46);
-          const leave = THREE.MathUtils.smoothstep(at, 0.52, 0.92);
-          const cardX = wide ? 2.3 : 0;
-          const cardTop = cardH / 2 - rowH / 2;
+          at = still ? goal : ease(at, goal, dt, 5);
+          age += dt;
+          const rise = THREE.MathUtils.smoothstep(at, 0.14, 0.42);
+          const leave = THREE.MathUtils.smoothstep(at, 0.5, 0.9);
+          const headH = (CARD * 120) / 900;
+          const cardHeight = headH + clips.reduce((n, c) => n + c.height + 0.1, 0);
+          const cardX = wide ? 2.55 : 0;
+          const pageX = wide ? -2.15 * leave : 0;
+          paper.mesh.position.set(pageX, 0, 0);
+          writing.position.x = -SHEET / 2 - 0.35 + pageX;
 
-          for (const mesh of meshes) {
-            const { from, to, order } = mesh.userData;
-            const mark = map[from.index];
-            const tall = 0.06 + rise * (mark.score ?? 0) * 1.05;
-            let x = -WIDTH / 2 + from.x + from.w / 2;
-            let y = height / 2 - rowH * (from.row + 0.5);
-            let z = -0.06 + tall / 2;
-            let w = Math.max(0.02, from.w - 0.08);
-            let deep = tall;
-            if (to) {
-              const k = THREE.MathUtils.smoothstep(leave, order * 0.06, order * 0.06 + 0.55);
-              x += (cardX + to.x - x) * k;
-              y += (cardTop + to.y - y) * k;
-              z += (1.5 - z) * k + Math.sin(k * Math.PI) * 0.8;
-              w += (Math.max(0.02, to.w - 0.08) - w) * k;
-              deep += (0.12 - deep) * k;
-            } else {
-              deep *= 1 - 0.8 * leave;
-              z = -0.06 + deep / 2;
-              (mesh.material as THREE.MeshStandardMaterial).color.copy(plain).lerp(colors.surface, leave * 0.55);
-            }
-            mesh.position.set(x, y, z);
-            mesh.scale.set(w, rowH * 0.56, deep);
+          let cursor = cardHeight / 2;
+          card.position.set(cardX, cursor - headH / 2, 1.1);
+          card.scale.setScalar(Math.max(0.001, THREE.MathUtils.smoothstep(at, 0.52, 0.66)));
+          cursor -= headH + 0.1;
+          const gone = new Set<number>();
+          clips.forEach((c, order) => {
+            const k = THREE.MathUtils.smoothstep(leave, order * 0.09, order * 0.09 + 0.5);
+            const slot = cursor - c.height / 2;
+            cursor -= c.height + 0.1;
+            c.mesh.visible = k > 0.002;
+            if (k > 0.002) gone.add(c.index);
+            const startW = Math.min(SHEET * 0.45, c.from.w * 4 * unit);
+            const startX = (c.from.x + page.width * 0.2) * unit - SHEET / 2 + pageX;
+            const startY = depth / 2 - c.from.y * unit;
+            const mix = (a: number, b: number) => a + (b - a) * k;
+            c.mesh.position.set(mix(startX, cardX), mix(startY, slot), mix(0.06, 1.1) + Math.sin(k * Math.PI) * 0.9);
+            c.mesh.scale.set(mix(startW, CARD), mix((startW * c.element.height) / c.element.width, c.height), 1);
+            c.mesh.rotation.set(Math.sin(k * Math.PI) * -0.25, Math.sin(k * Math.PI) * 0.3, Math.sin(k * Math.PI) * (order % 2 ? 0.12 : -0.12) + k * (order % 2 ? 0.008 : -0.008));
+          });
+
+          const state = [...gone].join(',') + (inked ? 'i' : '');
+          if (state !== drawn) {
+            drawn = state;
+            page.draw({ mark: (i) => (map[i]!.text ? 1 : 0), picked: (i) => !!map[i]!.text && at > 0.4, cut: (i) => gone.has(i) });
+            pageMap.needsUpdate = true;
           }
 
-          page.position.x = 0;
-          card.position.set(cardX, 0, 1.32);
-          card.scale.setScalar(Math.max(0.001, THREE.MathUtils.smoothstep(at, 0.55, 0.8)));
-          group.position.x = wide ? -1.1 * leave : 0;
-          group.rotation.set(-0.62 + 0.5 * leave, 0.34 * rise - 0.5 * leave, 0.03 * (1 - leave));
-          const size = Math.max(height, cardH) + 1.2;
-          camera.position.set(0, -0.15, fit(camera, WIDTH + 1 + (wide ? 2.2 * leave : 0), size) + 1.2 - 0.7 * rise * (1 - leave));
-          return Math.abs(at - goal) > 0.001;
+          const show = rise * (1 - leave);
+          blocks.visible = show > 0.004;
+          if (blocks.visible) {
+            page.words.forEach((word, i) => {
+              const tall = Math.max(0.01, show * (0.03 + (map[word.sentence]!.score ?? 0) ** 1.6 * 0.9));
+              const x = (word.x + word.w / 2) * unit - SHEET / 2;
+              const y = depth / 2 - (word.y - word.h * 0.18) * unit;
+              dummy.position.set(x + pageX, y, gone.has(word.sentence) ? -1 : paper.height(x, y) + tall / 2);
+              dummy.scale.set(word.w * unit, word.h * unit * 0.4, tall);
+              dummy.updateMatrix();
+              blocks.setMatrixAt(i, dummy.matrix);
+            });
+            blocks.instanceMatrix.needsUpdate = true;
+          }
+
+          const enter = still ? 1 : 1 - Math.pow(1 - Math.min(1, age / 1.2), 3);
+          group.rotation.set(-0.3 - 0.45 * show - (1 - enter) * 0.4, (1 - enter) * 0.3, -0.04 * (1 - leave) - 0.08 * show);
+          // Narrow screens: the pasted-up summary covers the page instead of sitting beside it.
+          const width = SHEET + 1 + (wide ? 4.6 * leave : 0);
+          const height = Math.max(depth, cardHeight) + 0.5;
+          camera.position.set(wide ? 0.1 * leave : 0, 0, fit(camera, width, height) + 0.9 - 0.3 * show);
+          return Math.abs(at - goal) > 0.001 || age < 1.3 || !inked;
+        },
+        dispose() {
+          blocks.dispose();
+          pageMap.dispose();
+          textures.forEach((t) => t.dispose());
         },
       };
     });
@@ -179,13 +225,14 @@ export default function Story() {
       wake.current = () => {};
       cleanup?.();
     };
-  }, [map, theme]);
+  }, [map, sentences, title, theme]);
 
   return (
     <section ref={section} className="story" aria-label="How a summary is made">
       <div className="story-pin">
         <div className="story-copy">
-          <h2 className="h2">How a summary is made</h2>
+          <p className="kicker mb-2">How it is made</p>
+          <h2 className="h2">From page to clipping</h2>
           <ol>
             {STEPS.map((s, i) => (
               <li key={s.title} aria-current={step === i ? 'step' : undefined}>
@@ -194,10 +241,10 @@ export default function Story() {
               </li>
             ))}
           </ol>
-          <p className="text-sm text-muted">This is the built-in scorer at work. Where Gemini is enabled, it writes the summary in its own words.</p>
+          <p className="font-sans text-xs text-muted">This is the built-in scorer at work. Where Gemini is enabled, it writes the summary in its own words.</p>
         </div>
         {failed ? (
-          <blockquote className="story-fallback">{summary} </blockquote>
+          <blockquote className="story-fallback">{summary}</blockquote>
         ) : (
           <div ref={host} className="canvas story-canvas" aria-hidden />
         )}

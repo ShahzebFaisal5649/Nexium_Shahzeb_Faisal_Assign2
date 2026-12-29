@@ -8,7 +8,7 @@ import { useLibrary } from '../components/library';
 import Result from '../components/Result';
 import { ItemRow } from '../components/ui';
 
-const SentenceMap = dynamic(() => import('../components/three/SentenceMap'), { ssr: false, loading: () => <div className="h-[460px]" /> });
+const SentenceMap = dynamic(() => import('../components/three/SentenceMap'), { ssr: false, loading: () => <div className="h-[560px]" /> });
 
 export default function NewSummary() {
   const { items } = useLibrary();
@@ -19,8 +19,9 @@ export default function NewSummary() {
     <div className="page">
       <div className="page-head">
         <h1>Summarize an article</h1>
+        <Link href="/app/wire" className="link">Or pick one from a blog you follow</Link>
       </div>
-      <div className="card">
+      <div className="card card-rule">
         <Composer onDone={setRecord} />
       </div>
 
@@ -31,7 +32,7 @@ export default function NewSummary() {
             <Link href={`/app/item/${record.id}`} className="btn">Add tags, a collection or a note</Link>
           </p>
           {record.map && (
-            <SentenceMap key={`map${record.id}`} map={record.map} label={record.engine === 'gemini' ? 'Ranked by the built-in scorer, not by Gemini' : 'Your article'} />
+            <SentenceMap key={`map${record.id}`} title={record.title} map={record.map} label={record.engine === 'gemini' ? 'Ranked by the built-in scorer, not by Gemini' : 'Your article'} />
           )}
         </div>
       )}

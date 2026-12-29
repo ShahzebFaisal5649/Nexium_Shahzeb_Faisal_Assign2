@@ -3,21 +3,31 @@
 Paste a link or an article, get a short summary, read it in English or Urdu, have it read aloud, and find it again later.
 Built with Next.js, React, TypeScript and Tailwind CSS. It started as Assignment 2 of the Nexium AI-First Web Development internship.
 
-![Home page with the sentence map](docs/english.png)
+![Home page: a masthead and the article typeset on a 3D sheet with the picked sentences highlighted](docs/home.jpg)
 
-![A saved summary with tags and the sentence map](docs/summary.png)
+| | |
+| --- | --- |
+| ![Sentence scores as raised blocks of type](docs/scores.jpg) | ![The Wire, showing a followed blog](docs/wire.jpg) |
+| ![The printable front page](docs/front-page.jpg) | ![The library as a shelf of bound volumes](docs/shelf.jpg) |
+
+Screenshots use a local account with example articles written for this purpose; the Wire shows NASA's public feed.
+
+Full documentation: [docs/BlogSummarizer-Documentation.pdf](docs/BlogSummarizer-Documentation.pdf)
 
 ## Features
 
 - Summarize a web page by link, or pasted text, in three lengths
 - English and Urdu summaries with key points (Gemini), with an offline fallback that needs no key
+- **The Wire:** follow up to 20 blogs by RSS or Atom (or the address of a page that names its feed), read what is new and summarize with one button
+- **Front page:** lay unread, starred, this week's or one collection's summaries out as a newspaper page, then print it or save it as a PDF
+- **Share links:** with an account, publish a read-only copy of a summary (without your tags or notes) and remove it at any time
 - A library with search, filters, stars, read marks, tags, notes and collections
 - Compare two or three summaries: shared key words and the ones only one article uses
-- Reading statistics, weekly chart and a 3D bookshelf of your library
+- Reading statistics, weekly chart and a 3D shelf of your library
 - Export as Markdown, CSV or a JSON backup, and import a backup
-- Optional accounts, so the library follows you between devices. Signed out, it is saved on this device
-- 3D sentence map (three.js) with page and score views, and a scroll story showing how a summary is made
-- Read aloud at three speeds, command palette (Ctrl+K), light and dark themes, phone to desktop layout
+- Optional accounts, so the library and followed blogs move between devices. Signed out, they are saved on this device
+- 3D sentence map (three.js): the article typeset on a sheet of paper, or raised by score; a scroll story that cuts the summary out of the page
+- Read aloud at three speeds, command palette (Ctrl+K), light and dark themes, phone to desktop layout, reduced-motion and no-WebGL fallbacks
 
 ## Run it
 
@@ -63,6 +73,9 @@ Signed out, the browser keeps the last 100 summaries, so history works on hosts 
 | `DELETE /api/history?id=` or `?all=1` | Remove one entry or all of them |
 | `PATCH /api/history?id=` | Signed in: change tags, note, collection, star and read mark |
 | `POST /api/history` | Signed in: import `{ "items": [...] }` |
+| `GET /api/wire?url=` | Read a feed (no account needed) |
+| `GET`, `POST`, `DELETE /api/wire` | Signed in: the blogs you follow |
+| `GET`, `POST { id }`, `DELETE ?token=` `/api/share` | Signed in: your public links. A link opens at `/s/<token>` |
 | `GET /api/auth/me`, `POST /api/auth/{signup,signin,signout,profile,password,delete}` | Accounts |
 | `GET`, `POST`, `PATCH`, `DELETE /api/collections` | Signed in: collections |
 
@@ -73,6 +86,8 @@ Signed out, the browser keeps the last 100 summaries, so history works on hosts 
 - Signed out, server history is separated per browser with a random `httpOnly` cookie. It is never a shared list.
 - Accounts use salted scrypt password hashes and server-side sessions stored by hash. Sign-in and sign-up are rate limited in the database. There is no email verification or password reset.
 - Cross-site writes are rejected, requests are rate limited per server instance, and security headers including a Content Security Policy are set.
+- Feeds are fetched with the same address checks as articles, and parsed without patterns that slow down on broken input.
+- A public link holds a copy of the summary only. It has a random 144-bit address, is marked `noindex`, and is removed when you delete the summary or your account.
 - Text sent to Gemini leaves your machine. Do not paste private material when a key is configured.
 
 ## Tests
@@ -89,3 +104,6 @@ Gemini and Supabase are tested against stand-ins, accounts against PGlite. Tests
 
 - Pages that build their text with JavaScript, or block automated requests, cannot be read. Paste the text instead.
 - Urdu read aloud needs an Urdu voice installed on your device.
+- The Wire reads a feed when you open it. It does not check feeds in the background or send notifications.
+- Extracted text can include captions or notices that sit inside a page's article area.
+- A shared link keeps the text as it was when shared. Press Share link again to refresh it.

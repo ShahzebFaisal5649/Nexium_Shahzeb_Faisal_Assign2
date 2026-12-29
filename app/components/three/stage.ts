@@ -42,19 +42,20 @@ export function mount(el: HTMLElement, build: (stage: Stage) => Scene3D): (() =>
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   el.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
   const dark = document.documentElement.dataset.theme === 'dark';
-  scene.add(new THREE.HemisphereLight(0xffffff, dark ? 0x30343f : 0x8a8f9c, dark ? 1.7 : 2.1));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.5);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x76767a, dark ? 1.75 : 2.05));
+  const sun = new THREE.DirectionalLight(0xfffcf7, dark ? 1.25 : 1.45);
   sun.position.set(-5, 7, 9);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.camera.left = sun.shadow.camera.bottom = -9;
-  sun.shadow.camera.right = sun.shadow.camera.top = 9;
+  sun.shadow.camera.left = sun.shadow.camera.bottom = -11;
+  sun.shadow.camera.right = sun.shadow.camera.top = 11;
+  sun.shadow.normalBias = 0.02;
   sun.shadow.bias = -0.0004;
   sun.shadow.radius = 3;
   scene.add(sun);

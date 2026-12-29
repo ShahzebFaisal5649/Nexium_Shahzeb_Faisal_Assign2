@@ -7,6 +7,7 @@ import type { Collection, SummaryRecord } from './types';
 
 const KEY = 'blog-summarizer:history';
 const COLLECTIONS = 'blog-summarizer:collections';
+const FEEDS = 'blog-summarizer:feeds';
 export const LOCAL_LIMIT = 100;
 
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
@@ -34,6 +35,21 @@ export const readLocal = (storage: Storage) => readList<SummaryRecord>(storage, 
 export const writeLocal = (storage: Storage, items: SummaryRecord[]) => write(storage, KEY, items.slice(0, LOCAL_LIMIT));
 export const readCollections = (storage: Storage) => readList<Collection>(storage, COLLECTIONS);
 export const writeCollections = (storage: Storage, items: Collection[]) => write(storage, COLLECTIONS, items);
+
+/** Blogs followed on this device while signed out. */
+export interface Followed {
+  url: string;
+  title: string;
+}
+export function readFeeds(storage: Storage): Followed[] {
+  try {
+    const data = JSON.parse(storage.getItem(FEEDS) ?? '[]');
+    return Array.isArray(data) ? data.filter((f) => f && typeof f.url === 'string' && typeof f.title === 'string').slice(0, 20) : [];
+  } catch {
+    return [];
+  }
+}
+export const writeFeeds = (storage: Storage, items: Followed[]) => write(storage, FEEDS, items.slice(0, 20));
 
 /** Newest first, one entry per article. Tags and notes survive a re-summarize. */
 export function mergeHistory(...lists: SummaryRecord[][]): SummaryRecord[] {

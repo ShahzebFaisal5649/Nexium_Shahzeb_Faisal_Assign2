@@ -14,7 +14,7 @@ export interface Db {
   close(): Promise<void>;
 }
 
-const VERSION = 1;
+const VERSION = 2;
 
 export const SCHEMA = [
   `create table if not exists blog_summarizer.meta (id int primary key, version int not null)`,
@@ -49,6 +49,23 @@ export const SCHEMA = [
      name text not null,
      created_at timestamptz not null default now(),
      primary key (owner, id)
+   )`,
+  // Blogs a reader follows.
+  `create table if not exists blog_summarizer.feeds (
+     owner text not null,
+     url text not null,
+     title text not null,
+     created_at timestamptz not null default now(),
+     primary key (owner, url)
+   )`,
+  // Public read-only copies. The record holds no tags or notes.
+  `create table if not exists blog_summarizer.shares (
+     token text primary key,
+     owner text not null,
+     source_key text not null,
+     record jsonb not null,
+     created_at timestamptz not null default now(),
+     unique (owner, source_key)
    )`,
   `create table if not exists blog_summarizer.rate_limits (
      key text primary key,

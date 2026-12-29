@@ -10,6 +10,8 @@ const PATHS = {
   folder: 'M3 7h6l2 2h10v10H3z',
   compare: 'M5 4h5v16H5zM14 4h5v16h-5z',
   chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  wire: 'M5 5a14 14 0 0114 14M5 11a8 8 0 018 8M6 18.5h.01',
+  page: 'M4 4h16v16H4zM8 8h8M8 12h3M13 12h3M8 16h3M13 16h3',
   settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M13 4v6M7 14v6',
   search: 'M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4-4',
   star: 'M12 4l2.4 5 5.6.8-4 3.9 1 5.5-5-2.6-5 2.6 1-5.5-4-3.9 5.6-.8z',
@@ -28,16 +30,19 @@ export function Icon({ name, size = 18, filled }: { name: keyof typeof PATHS; si
   );
 }
 
-/** A highlighter stroke under a line of text: the product's one mark. */
-export const Logo = () => (
-  <Link href="/" className="logo" aria-label="Blog Summarizer home">
-    <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden>
-      <rect x="2" y="11" width="22" height="7" fill="rgb(var(--mark))" />
-      <path d="M3 6h20M3 14.5h15M3 22h11" stroke="currentColor" strokeWidth="2.4" />
-    </svg>
-    <span>Blog Summarizer</span>
+/** The masthead wordmark. */
+export const Logo = ({ small }: { small?: boolean }) => (
+  <Link href="/" className={`logo ${small ? 'logo-small' : 'logo-big'}`} aria-label="Blog Summarizer home">
+    Blog Summarizer<b>.</b>
   </Link>
 );
+
+/** Today's date, filled in after load so server and browser never disagree. */
+export function Today() {
+  const [date, setDate] = useState('');
+  useEffect(() => setDate(new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })), []);
+  return <span className="truncate">{date}</span>;
+}
 
 /** Fades and lifts its content in the first time it scrolls into view. */
 export function Reveal({ children, className = '', delay = 0 }: { children: React.ReactNode; className?: string; delay?: number }) {

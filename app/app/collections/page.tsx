@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { download, markdown } from '@/lib/export';
-import { binding } from '../../components/three/Shelf';
+import { binding } from '../../components/bindings';
 import { useLibrary } from '../../components/library';
 import { Empty, Icon, Loading, Reveal } from '../../components/ui';
 

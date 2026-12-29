@@ -8,9 +8,9 @@ import type { SummaryRecord } from '@/lib/types';
 import Composer from './Composer';
 import { useLibrary } from './library';
 import Result from './Result';
-import { Logo, Reveal } from './ui';
+import { Logo, Reveal, Today } from './ui';
 
-const SentenceMap = dynamic(() => import('./three/SentenceMap'), { ssr: false, loading: () => <div className="h-[460px]" /> });
+const SentenceMap = dynamic(() => import('./three/SentenceMap'), { ssr: false, loading: () => <div className="h-[560px]" /> });
 const Story = dynamic(() => import('./three/Story'), { ssr: false, loading: () => <div className="story" /> });
 
 const split = (value: string) => {
@@ -36,36 +36,45 @@ export default function Landing() {
 
   return (
     <>
-      <header className="border-b border-line">
-        <div className="wrap flex h-16 items-center justify-between gap-3">
-          <Logo />
-          <nav className="flex items-center gap-3 whitespace-nowrap sm:gap-5" aria-label="Main">
-            <Link href="/app/library" className="link max-sm:hidden">
-              Library{items.length ? ` (${items.length})` : ''}
-            </Link>
-            {!user && <Link href="/signin" className="link">Sign in</Link>}
-            <Link href="/app" className="btn"><span>Open<span className="max-sm:hidden"> the app</span></span></Link>
+      <header className="mast">
+        <div className="mast-strip">
+          <span className="min-w-0 max-sm:hidden"><Today /></span>
+          <span className="max-md:hidden">English and اردو</span>
+          <nav className="flex gap-4 whitespace-nowrap max-sm:w-full max-sm:justify-between" aria-label="Account">
+            <Link href="/app/library">Library{items.length ? ` (${items.length})` : ''}</Link>
+            {!user && <Link href="/signin">Sign in</Link>}
+            <Link href="/app" className="text-accent">Open the app</Link>
+          </nav>
+        </div>
+        <div className="wrap flex justify-center"><Logo /></div>
+        <div className="section-bar !static">
+          <nav aria-label="Sections">
+            {[['/app', 'Summarize'], ['/app/wire', 'The Wire'], ['/app/library', 'Library'], ['/app/collections', 'Collections'], ['/app/edition', 'Front page'], ['/app/compare', 'Compare'], ['/app/stats', 'Statistics'], ['/app/settings', 'Settings']].map(([href, label]) => (
+              <Link key={href} href={href} className="nav-link">{label}</Link>
+            ))}
           </nav>
         </div>
       </header>
 
       <main>
-        <section className="wrap grid gap-10 py-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-14 lg:py-16">
-          <div className="min-w-0 rise">
+        <section className="wrap grid gap-8 py-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-10 lg:py-10">
+          <div className="min-w-0 rise lg:border-e lg:border-line lg:pe-10">
+            <p className="kicker mb-3">Long reads, cut down to size</p>
             <h1 className="h1">
               Read the sentences that <span className="swipe">carry it.</span>
             </h1>
-            <p className="mt-5 max-w-[46ch] text-lg text-muted">
+            <p className="mt-4 max-w-[46ch] text-lg text-muted">
               Give it a link or a long article. Get a short summary in English or Urdu, see where it came from, listen to
               it and keep it where you can find it again.
             </p>
-            <div className="card mt-8">
+            <div className="card card-rule mt-6">
               <Composer onDone={show} />
             </div>
           </div>
-          <div className="min-w-0 self-center">
+          <div className="min-w-0">
             <SentenceMap
               key={record?.id ?? 'example'}
+              title={record?.title ?? 'How a rooftop garden cooled one small office'}
               map={record?.map ?? exampleMap}
               label={!record?.map ? 'An article about a rooftop garden' : record.engine === 'gemini' ? 'Ranked by the built-in scorer, not by Gemini' : 'Your article'}
             />
@@ -89,11 +98,13 @@ export default function Landing() {
 
         <section className="wrap py-16 sm:py-24">
           <Reveal>
-            <h2 className="h2 max-w-[20ch]">A reading desk, not just a text box.</h2>
+            <h2 className="h2 max-w-[20ch]">Everything after the summary.</h2>
           </Reveal>
           <div className="mt-10">
             {[
-              ['Library', 'Every summary is kept with its source. Search titles, summaries, tags and your own notes, star the good ones and mark what you have read.', '/app/library', 'Open the library'],
+              ['The Wire', 'Follow blogs by their RSS or Atom feed, see what is new in one place and summarize an article with one button.', '/app/wire', 'Follow a blog'],
+              ['Front page', 'Lay your unread or starred summaries out as a one-page newspaper, then print it or save it as a PDF.', '/app/edition', 'Make a front page'],
+              ['Library', 'Every summary is kept with its source. Search titles, summaries, tags and your own notes, star the good ones and mark what you have read. With an account you can share a read-only link.', '/app/library', 'Open the library'],
               ['Collections and tags', 'Group reading by project or subject, then export a collection as Markdown, a spreadsheet file or a full backup.', '/app/collections', 'Make a collection'],
               ['Compare', 'Put two or three summaries side by side and see which key words they share and which each one uses alone.', '/app/compare', 'Compare articles'],
               ['Reading statistics', 'Words read, time saved, the weeks you read most, and your library as a shelf of books you can pick up.', '/app/stats', 'See your shelf'],
@@ -115,7 +126,7 @@ export default function Landing() {
                 Urdu reads right to left in Nastaliq, with room to breathe. Where Gemini is enabled, each article is written
                 up in both languages. Otherwise you get its key sentences in the language it was written in.
               </p>
-              <blockquote className="mt-6 border-s-4 border-mark ps-4 font-serif text-lg">{en.summary.summary}</blockquote>
+              <blockquote className="mt-6 border-s-4 border-accent ps-4 text-lg italic">{en.summary.summary}</blockquote>
             </Reveal>
             <Reveal delay={120} className="min-w-0">
               <div lang="ur" dir="rtl" className="urdu card">

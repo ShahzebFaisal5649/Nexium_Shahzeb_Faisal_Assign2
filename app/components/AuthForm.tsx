@@ -29,9 +29,10 @@ export default function AuthForm({ mode }: { mode: 'signin' | 'signup' }) {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="wrap flex h-16 items-center"><Logo /></header>
+      <header className="mast border-b-[3px] border-ink"><div className="wrap flex justify-center"><Logo /></div></header>
       <main className="wrap flex flex-1 items-start justify-center py-8 sm:py-16">
-        <div className="card rise w-full max-w-[430px]">
+        <div className="card card-rule rise w-full max-w-[430px]">
+          <p className="kicker mb-1">{joining ? 'Subscribe' : 'Reader sign in'}</p>
           <h1 className="text-3xl tracking-tight">{joining ? 'Create your account' : 'Sign in'}</h1>
           {ready && user ? (
             <>

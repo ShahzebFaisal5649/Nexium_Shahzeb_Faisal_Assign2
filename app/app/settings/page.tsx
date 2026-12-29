@@ -57,7 +57,7 @@ function Account({ user }: { user: User }) {
 
       <section className="card">
         <h2 className="h3">Delete account</h2>
-        <p className="mt-1 text-sm text-muted">Removes your account, summaries and collections for good.</p>
+        <p className="mt-1 text-sm text-muted">Removes your account, summaries, collections, followed blogs and public links for good.</p>
         {deleting ? (
           <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={act(async () => {
             await api('/api/auth/delete', 'POST', { password: confirm });
@@ -73,6 +73,42 @@ function Account({ user }: { user: User }) {
         )}
       </section>
     </>
+  );
+}
+
+function PublicLinks() {
+  const { fail, toast } = useLibrary();
+  const [links, setLinks] = useState<{ token: string; title: string }[] | null>(null);
+  useEffect(() => {
+    api<{ items: { token: string; title: string }[] }>('/api/share').then((d) => setLinks(d.items), fail);
+  }, [fail]);
+
+  async function revoke(token: string) {
+    try {
+      await api(`/api/share?token=${token}`, 'DELETE');
+      setLinks((l) => l!.filter((x) => x.token !== token));
+      toast('The link no longer works.');
+    } catch (e) {
+      fail(e);
+    }
+  }
+
+  return (
+    <section className="card">
+      <h2 className="h3">Public links</h2>
+      {!links?.length ? (
+        <p className="mt-1 text-base text-muted">{links ? 'You have not shared any summary. Use Share link on a summary to publish a read-only copy.' : 'Loading'}</p>
+      ) : (
+        <ul className="mt-3">
+          {links.map((l) => (
+            <li key={l.token} className="flex flex-wrap items-center gap-3 border-t border-line py-2">
+              <a className="link min-w-0 flex-1 truncate" dir="auto" href={`/s/${l.token}`} target="_blank" rel="noopener">{l.title}</a>
+              <button className="btn" onClick={() => revoke(l.token)}>Remove link</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -138,6 +174,8 @@ export default function Settings() {
             </section>
           )}
 
+          {user && <PublicLinks />}
+
           <section className="card">
             <h2 className="h3">Appearance</h2>
             <div className="segment mt-3" role="group" aria-label="Theme">
@@ -156,7 +194,7 @@ export default function Settings() {
                 Import a backup
                 <input type="file" accept="application/json,.json" className="sr-only" onChange={restore} />
               </label>
-              <button className="btn btn-danger" disabled={!items.length} onClick={() => window.confirm('Delete every saved summary?') && clearAll()}>Delete all summaries</button>
+              <button className="btn btn-danger" disabled={!items.length} onClick={() => window.confirm('Delete every saved summary and its public links?') && clearAll()}>Delete all summaries</button>
             </div>
           </section>
         </div>

@@ -9,7 +9,7 @@ import { useLibrary } from '../../../components/library';
 import Result from '../../../components/Result';
 import { day, Empty, Icon, Loading } from '../../../components/ui';
 
-const SentenceMap = dynamic(() => import('../../../components/three/SentenceMap'), { ssr: false, loading: () => <div className="h-[460px]" /> });
+const SentenceMap = dynamic(() => import('../../../components/three/SentenceMap'), { ssr: false, loading: () => <div className="h-[560px]" /> });
 
 function Organize({ item }: { item: SummaryRecord }) {
   const { setMeta, collections, createCollection, remove } = useLibrary();
@@ -115,7 +115,7 @@ export default function Item() {
           <div className="min-w-0 space-y-8">
             <h1 dir="auto" className="break-words text-3xl leading-tight tracking-tight sm:text-4xl">{item.title}</h1>
             <Result key={item.id} record={item} />
-            {item.map && <SentenceMap key={`map${item.id}`} map={item.map} label={item.engine === 'gemini' ? 'Ranked by the built-in scorer, not by Gemini' : 'Where the summary came from'} />}
+            {item.map && <SentenceMap key={`map${item.id}`} title={item.title} map={item.map} label={item.engine === 'gemini' ? 'Ranked by the built-in scorer, not by Gemini' : 'Where the summary came from'} />}
           </div>
           <Organize key={`meta${item.id}`} item={item} />
         </div>

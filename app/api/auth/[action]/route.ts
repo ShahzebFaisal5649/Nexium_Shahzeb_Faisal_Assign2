@@ -137,6 +137,8 @@ export async function POST(request: NextRequest, { params }: Context) {
       await db.tx(async (query) => {
         await query('delete from blog_summarizer.summaries where owner = $1', [ownerOf(user.id)]);
         await query('delete from blog_summarizer.collections where owner = $1', [ownerOf(user.id)]);
+        await query('delete from blog_summarizer.feeds where owner = $1', [ownerOf(user.id)]);
+        await query('delete from blog_summarizer.shares where owner = $1', [ownerOf(user.id)]);
         await query('delete from blog_summarizer.users where id = $1', [user.id]);
       });
       const response = json({ ok: true });

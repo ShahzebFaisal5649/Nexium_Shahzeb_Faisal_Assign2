@@ -7,8 +7,9 @@ module.exports = {
     extend: {
       colors: { paper: v('paper'), surface: v('surface'), ink: v('ink'), muted: v('muted'), line: v('line'), accent: v('accent'), onaccent: v('on-accent'), mark: v('mark'), danger: v('danger') },
       fontFamily: {
-        sans: ["'Instrument Sans'", 'system-ui', 'sans-serif'],
-        serif: ["'Newsreader'", 'Georgia', 'serif'],
+        sans: ["'Libre Franklin'", 'system-ui', 'sans-serif'],
+        serif: ["'Source Serif 4'", 'Georgia', 'serif'],
+        head: ["'Playfair Display'", 'Georgia', 'serif'],
       },
     },
   },

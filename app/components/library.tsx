@@ -5,7 +5,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
-  mergeHistory, readCollections, readLocal, recordKey, writeCollections, writeLocal,
+  mergeHistory, readCollections, readFeeds, readLocal, recordKey, writeCollections, writeFeeds, writeLocal,
 } from '@/lib/browser-history';
 import { metaOf } from '@/lib/insights';
 import type { Collection, Length, Meta, SummaryRecord, User } from '@/lib/types';
@@ -25,7 +25,7 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
   return data as T;
 }
 
-const storage = () => {
+export const storage = () => {
   try {
     return window.localStorage;
   } catch {
@@ -213,10 +213,12 @@ function useLibraryState() {
   const enter = useCallback(
     async (action: 'signup' | 'signin', form: { email: string; password: string; name?: string; keep: boolean }) => {
       const local = form.keep ? readLocal(storage()) : [];
+      const follows = form.keep ? readFeeds(storage()) : [];
       const lists = form.keep ? readCollections(storage()) : [];
       await api(`/api/auth/${action}`, 'POST', form);
       try {
         for (const list of lists) await api('/api/collections', 'POST', list);
+        for (const feed of follows) await api('/api/wire', 'POST', feed);
         // Device copies carry tags and notes, so they replace the bare anonymous ones.
         if (local.length) {
           await api('/api/history', 'POST', { items: local });
@@ -229,6 +231,7 @@ function useLibraryState() {
         if (form.keep) {
           writeLocal(storage(), []);
           writeCollections(storage(), []);
+          writeFeeds(storage(), []);
         }
       } catch (error) {
         toast(`Signed in, but the summaries on this device could not all be moved: ${(error as Error).message}`, { bad: true });

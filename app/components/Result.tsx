@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { download, markdown } from '@/lib/export';
 import { minutesSaved } from '@/lib/insights';
 import type { SummaryRecord } from '@/lib/types';
+import { api, useLibrary } from './library';
 import { useReadAloud } from './useReadAloud';
 
 const asText = (r: SummaryRecord, lang: 'en' | 'ur') => {
@@ -15,12 +16,25 @@ export default function Result({ record }: { record: SummaryRecord }) {
   const [copied, setCopied] = useState('');
   const [rate, setRate] = useState(1);
   const { supported, speaking, speak, stop, hasVoice } = useReadAloud();
+  const [link, setLink] = useState('');
+  const { user, items, toast, fail } = useLibrary();
   const summary = record[lang];
   const saved = Math.round(minutesSaved(record));
   const share = record.wordCount ? Math.min(100, Math.round((record.summaryWordCount / record.wordCount) * 100)) : 0;
 
   useEffect(() => stop, [lang, record.id, stop]);
   useEffect(() => setCopied(''), [lang]);
+
+  async function publish() {
+    try {
+      const { token } = await api<{ token: string }>('/api/share', 'POST', { id: record.id });
+      const address = `${window.location.origin}/s/${token}`;
+      setLink(address);
+      await navigator.clipboard.writeText(address).then(() => toast('Public link copied.'), () => {});
+    } catch (e) {
+      fail(e);
+    }
+  }
 
   async function copy() {
     try {
@@ -32,7 +46,7 @@ export default function Result({ record }: { record: SummaryRecord }) {
   }
 
   return (
-    <article className="card rise" aria-live="polite">
+    <article className="card card-rule rise" aria-live="polite">
       <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line">
         <div role="tablist" aria-label="Summary language" className="flex gap-5">
           <button role="tab" id="tab-en" aria-controls="summary-panel" aria-selected={lang === 'en'} className="tab" onClick={() => setLang('en')}>
@@ -51,7 +65,7 @@ export default function Result({ record }: { record: SummaryRecord }) {
         {summary ? (
           <div key={lang} lang={lang} dir={lang === 'ur' ? 'rtl' : 'ltr'} className={`rise ${lang === 'ur' ? 'urdu' : ''}`}>
             <h2 className={`break-words text-2xl sm:text-3xl ${lang === 'ur' ? '!leading-[2]' : 'leading-tight'}`}>{summary.title}</h2>
-            <p className={`mt-4 max-w-[65ch] break-words text-lg ${lang === 'ur' ? 'leading-[2.4]' : 'font-serif leading-relaxed'}`}>{summary.summary}</p>
+            <p className={`mt-4 max-w-[65ch] break-words text-lg ${lang === 'ur' ? 'leading-[2.4]' : 'dropcap leading-relaxed'}`}>{summary.summary}</p>
             {summary.keyPoints.length > 0 && (
               <ul className="points mt-5 max-w-[65ch]">
                 {summary.keyPoints.map((point, i) => (
@@ -104,10 +118,17 @@ export default function Result({ record }: { record: SummaryRecord }) {
         )}
         <button className="btn" disabled={!summary} onClick={copy}>{copied || 'Copy'}</button>
         <button className="btn" onClick={() => download(markdown(record), 'summary.md')}>Download .md</button>
+        {user && items.some((r) => r.id === record.id) && <button className="btn" onClick={publish}>Share link</button>}
         {record.url && (
           <a className="btn" href={record.url} target="_blank" rel="noopener noreferrer">Open original</a>
         )}
       </div>
+      {link && (
+        <p className="note mt-3 break-all">
+          Anyone with this link can read this summary (not your tags or notes):{' '}
+          <a className="link" href={link} target="_blank" rel="noopener">{link}</a>. Remove it in Settings.
+        </p>
+      )}
       {supported && summary && lang === 'ur' && !hasVoice('ur') && (
         <p className="mt-2 text-sm text-muted">
           No Urdu voice is installed on this device, so read aloud may be silent. Add one in your system language settings.

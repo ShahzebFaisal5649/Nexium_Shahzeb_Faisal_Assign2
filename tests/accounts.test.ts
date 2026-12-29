@@ -70,7 +70,7 @@ describe('accounts', () => {
   it('creates every table in the blog_summarizer schema and none in public', async () => {
     const db = await database.getDb()!;
     const rows = await db.query("select table_schema, table_name from information_schema.tables where table_schema not in ('pg_catalog', 'information_schema')");
-    expect(rows.map((r) => r.table_name).sort()).toEqual(['collections', 'meta', 'rate_limits', 'sessions', 'summaries', 'users']);
+    expect(rows.map((r) => r.table_name).sort()).toEqual(['collections', 'feeds', 'meta', 'rate_limits', 'sessions', 'shares', 'summaries', 'users']);
     expect(new Set(rows.map((r) => r.table_schema))).toEqual(new Set(['blog_summarizer']));
     // Every statement in the schema names it, so a pooled connection's search_path never matters.
     for (const statement of database.SCHEMA) expect(statement).toContain('blog_summarizer.');
@@ -163,6 +163,14 @@ describe('accounts', () => {
 });
 
 describe('page extraction', () => {
+  it('leaves out blocks that are only links', async () => {
+    const { extractArticle } = await import('@/lib/extract');
+    const words = 'Readable sentences about one subject keep this paragraph long enough to count. '.repeat(5);
+    const { text } = extractArticle(`<article><p>${words}</p><p><a href="/a">Subscribe to our letter</a></p><p>See <a href="/b">the notes</a> for how the soil was tested last year.</p></article>`);
+    expect(text).not.toContain('Subscribe');
+    expect(text).toContain('See the notes');
+  });
+
   it('keeps an article inside a wrapper named after its sidebar', async () => {
     const { extractArticle } = await import('@/lib/extract');
     const words = 'Readable sentences about one subject keep this paragraph long enough to count. '.repeat(5);
