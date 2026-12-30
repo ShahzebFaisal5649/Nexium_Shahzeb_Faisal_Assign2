@@ -15,7 +15,7 @@ let database: typeof import('@/lib/db');
 
 beforeAll(async () => {
   dir = await mkdtemp(path.join(tmpdir(), 'blog-acc-'));
-  for (const name of ['GEMINI_API_KEY', 'SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'MONGODB_URI', 'DATABASE_URL', 'POSTGRES_URL', 'PGLITE_DIR', 'VERCEL']) {
+  for (const name of ['GEMINI_API_KEY', 'DATABASE_URL', 'POSTGRES_URL', 'PGLITE_DIR', 'VERCEL']) {
     vi.stubEnv(name, '');
   }
   vi.stubEnv('DATA_DIR', dir);
@@ -74,6 +74,25 @@ describe('accounts', () => {
     expect(new Set(rows.map((r) => r.table_schema))).toEqual(new Set(['blog_summarizer']));
     // Every statement in the schema names it, so a pooled connection's search_path never matters.
     for (const statement of database.SCHEMA) expect(statement).toContain('blog_summarizer.');
+  }, 60_000);
+
+  it('gives a recovery code at sign-up that resets the password once', async () => {
+    const first = browser('198.51.100.7');
+    const made = await first.post('signup', { name: 'Forgetful', email: 'forgetful@example.com', password: 'correct horse' });
+    expect(made.data.recoveryCode).toMatch(/^[A-Z2-9]{4} [A-Z2-9]{4} [A-Z2-9]{4}$/);
+    const other = browser('198.51.100.8');
+    const input = { email: 'forgetful@example.com', code: made.data.recoveryCode.toLowerCase(), password: 'battery staple' };
+    expect((await other.post('recover', { ...input, code: 'AAAA AAAA AAAA' })).status).toBe(401);
+    const used = await other.post('recover', input);
+    expect(used.status).toBe(200);
+    expect(used.data.recoveryCode).not.toBe(made.data.recoveryCode);
+    expect((await first.me()).user).toBeNull();
+    expect((await other.me()).user.hasRecoveryCode).toBe(true);
+    expect((await other.post('recover', input)).status).toBe(401);
+    expect((await first.post('signin', { email: input.email, password: 'correct horse' })).status).toBe(401);
+    expect((await first.post('signin', { email: input.email, password: 'battery staple' })).status).toBe(200);
+    expect((await first.post('recovery-code', { password: 'wrong one' })).status).toBe(403);
+    expect((await first.post('recovery-code', { password: 'battery staple' })).data.code).toBeTruthy();
   }, 60_000);
 
   it('moves device history into a new account and keeps it private', async () => {

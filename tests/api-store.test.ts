@@ -5,7 +5,7 @@ import { NextRequest } from 'next/server';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { EXAMPLE_EN } from '@/lib/examples';
 import { summarize } from '@/lib/pipeline';
-import { FileStore, SupabaseStore, matches } from '@/lib/store';
+import { FileStore, matches } from '@/lib/store';
 
 let dir: string;
 let POST: (r: NextRequest) => Promise<Response>;
@@ -93,25 +93,5 @@ describe('FileStore', () => {
     await writeFile(file, '{not json');
     vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(await new FileStore(file).list('me')).toEqual([]);
-  });
-});
-
-describe('SupabaseStore (fake client)', () => {
-  it('filters every read and delete by owner, and reports errors', async () => {
-    const filters: string[][] = [];
-    const chain: any = {
-      select: () => chain, delete: () => chain, order: () => chain,
-      eq: (column: string, value: string) => (filters.push([column, value]), chain),
-      limit: async () => ({ data: [], error: null }),
-      then: (done: (v: unknown) => void) => done({ error: null }),
-      upsert: async () => ({ error: { message: 'boom' } }),
-    };
-    const store = new SupabaseStore({ from: () => chain } as never);
-    await store.list('me');
-    await store.remove('me', 'id1');
-    await store.clear('me');
-    expect(filters).toEqual([['owner', 'me'], ['owner', 'me'], ['id', 'id1'], ['owner', 'me']]);
-    const { record } = await summarize({ text: EXAMPLE_EN, length: 'short' }, '');
-    await expect(store.save('me', record)).rejects.toThrow('boom');
   });
 });

@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { searchHistory } from '@/lib/browser-history';
@@ -9,7 +10,7 @@ import { useLibrary } from '../../components/library';
 import { Empty, ItemRow, Loading } from '../../components/ui';
 
 export default function Library() {
-  const { ready, items, collections, remove, setMeta, summarize, fail, toast } = useLibrary();
+  const { ready, user, items, collections, remove, setMeta, summarize, fail, toast } = useLibrary();
   const router = useRouter();
   const [query, setQuery] = useState('');
   const [collection, setCollection] = useState('');
@@ -77,6 +78,11 @@ export default function Library() {
 
   return (
     <div className="page">
+      {user && user.hasRecoveryCode === false && (
+        <p className="note mb-4">
+          You have no recovery code, so a forgotten password could not be reset. <Link className="link" href="/app/settings">Create one in Settings</Link>.
+        </p>
+      )}
       <div className="page-head">
         <h1>Library</h1>
         {items.length > 0 && (

@@ -15,6 +15,8 @@ function Account({ user }: { user: User }) {
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
   const [deleting, setDeleting] = useState(false);
+  const [codePassword, setCodePassword] = useState('');
+  const [code, setCode] = useState('');
 
   const act = (run: () => Promise<void>) => async (event: React.FormEvent) => {
     event.preventDefault();
@@ -52,6 +54,24 @@ function Account({ user }: { user: User }) {
           <label><span className="label">Current password</span><input className="field" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} /></label>
           <label><span className="label">New password, 8 characters or more</span><input className="field" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} /></label>
           <div><button className="btn" disabled={!current || next.length < 8}>Change password</button></div>
+        </form>
+      </section>
+
+      <section className="card">
+        <h2 className="h3">Recovery code</h2>
+        <p className="mt-1 text-sm text-muted">
+          No email is sent, so this code is how you reset a forgotten password. It works once.
+          {user.hasRecoveryCode ? ' You have one; making a new one replaces it.' : ' You have none yet.'}
+        </p>
+        {code && <p className="note mt-3 font-mono text-lg font-bold tracking-wider">{code} <span className="block font-sans text-sm font-normal">Write it down now. It is shown only once.</span></p>}
+        <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={act(async () => {
+          const data = await api<{ code: string }>('/api/auth/recovery-code', 'POST', { password: codePassword });
+          setCode(data.code);
+          setCodePassword('');
+          setUser({ ...user, hasRecoveryCode: true });
+        })}>
+          <label className="min-w-0 flex-1"><span className="label">Your password</span><input className="field" type="password" autoComplete="current-password" value={codePassword} onChange={(e) => setCodePassword(e.target.value)} /></label>
+          <button className="btn !min-h-11" disabled={!codePassword}>{user.hasRecoveryCode ? 'Make a new code' : 'Create a code'}</button>
         </form>
       </section>
 

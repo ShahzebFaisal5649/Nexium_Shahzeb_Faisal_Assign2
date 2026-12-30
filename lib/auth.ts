@@ -38,6 +38,16 @@ export async function verifyPassword(password: string, stored: string) {
   return timingSafeEqual(actual, expected);
 }
 
+const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const recoveryHash = (code: string) => sha(code.replace(/[\s-]/g, '').toUpperCase());
+
+/** A new code replaces the old one. It is shown once; only its hash is stored. */
+export async function newRecoveryCode(db: Db, userId: string) {
+  const code = [...randomBytes(12)].map((byte) => LETTERS[byte % 32]).join('');
+  await db.query('update blog_summarizer.users set recovery_hash = $2 where id = $1', [userId, recoveryHash(code)]);
+  return code.match(/.{4}/g)!.join(' ');
+}
+
 /** Counted in the database, so the limit holds across server instances. */
 export async function limit(db: Db, key: string, max: number, seconds: number) {
   const [row] = await db.query(
@@ -87,12 +97,13 @@ export async function findSession(db: Db, request: NextRequest): Promise<Account
   const token = sessionToken(request);
   if (!token) return null;
   const [row] = await db.query(
-    `select u.id, u.email, u.name, u.password, u.created_at from blog_summarizer.sessions s
+    `select u.id, u.email, u.name, u.password, u.created_at, u.recovery_hash is not null as recoverable
+     from blog_summarizer.sessions s
      join blog_summarizer.users u on u.id = s.user_id where s.token_hash = $1 and s.expires_at > now()`,
     [sha(token)],
   );
   if (!row) return null;
-  return { id: row.id, email: row.email, name: row.name, password: row.password, createdAt: new Date(row.created_at).toISOString() };
+  return { id: row.id, email: row.email, name: row.name, password: row.password, createdAt: new Date(row.created_at).toISOString(), hasRecoveryCode: row.recoverable };
 }
 
 export async function requireUser(request: NextRequest) {
@@ -102,7 +113,7 @@ export async function requireUser(request: NextRequest) {
   return { db, user };
 }
 
-export const publicUser = ({ name, email, createdAt }: Account): User => ({ name, email, createdAt });
+export const publicUser = ({ name, email, createdAt, hasRecoveryCode }: Account): User => ({ name, email, createdAt, hasRecoveryCode });
 export const ownerOf = (userId: string) => `u:${userId}`;
 export const newId = () => randomUUID();
 

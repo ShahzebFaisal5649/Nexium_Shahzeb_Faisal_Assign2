@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import {
-  accountsDb, endSession, findSession, hashPassword, limit, newId, ownerOf, publicUser,
+  accountsDb, endSession, findSession, hashPassword, limit, newId, newRecoveryCode, ownerOf, publicUser, recoveryHash,
   requireUser, sessionToken, startSession, verifyPassword, type Account,
 } from '@/lib/auth';
 import { getDb, type Db } from '@/lib/db';
@@ -61,9 +61,9 @@ async function claim(request: NextRequest, userId: string) {
   }
 }
 
-async function signIn(db: Db, request: NextRequest, account: Account, keep: boolean) {
+async function signIn(db: Db, request: NextRequest, account: Account, keep: boolean, recoveryCode?: string) {
   if (keep) await claim(request, account.id);
-  const response = json({ user: publicUser(account) });
+  const response = json({ user: publicUser(account), recoveryCode });
   await startSession(db, request, response, account.id);
   return response;
 }
@@ -92,7 +92,10 @@ export async function POST(request: NextRequest, { params }: Context) {
         [id, email, name, await hashPassword(password)],
       );
       if (!row) throw new UserError('There is already an account with that email. Sign in instead.', 409);
-      return signIn(db, request, { id, email, name, password: '', createdAt: new Date(row.created_at).toISOString() }, body.keep === true);
+      // Given at sign-up, so nobody has to remember to make one before they need it.
+      const code = await newRecoveryCode(db, id);
+      const account: Account = { id, email, name, password: '', createdAt: new Date(row.created_at).toISOString(), hasRecoveryCode: true };
+      return signIn(db, request, account, body.keep === true, code);
     }
 
     if (action === 'signin') {
@@ -100,11 +103,35 @@ export async function POST(request: NextRequest, { params }: Context) {
       const db = await accountsDb();
       await limit(db, `signin:${ip}`, 30, 900);
       await limit(db, `signin:${ip}:${email}`, 8, 900);
-      const [row] = await db.query('select id, email, name, password, created_at from blog_summarizer.users where email = $1', [email]);
+      const [row] = await db.query(
+        'select id, email, name, password, created_at, recovery_hash is not null as recoverable from blog_summarizer.users where email = $1',
+        [email],
+      );
       const right = await verifyPassword(password, row?.password ?? DECOY);
       if (!row || !right) throw new UserError('That email and password do not match.', 401);
-      const account: Account = { id: row.id, email: row.email, name: row.name, password: '', createdAt: new Date(row.created_at).toISOString() };
+      const account: Account = { id: row.id, email: row.email, name: row.name, password: '', createdAt: new Date(row.created_at).toISOString(), hasRecoveryCode: row.recoverable };
       return signIn(db, request, account, body.keep === true);
+    }
+
+    if (action === 'recover') {
+      const code = text(body.code, 40);
+      if (!email || !code) throw new UserError('Enter your email and recovery code.');
+      const hash = await hashPassword(newPassword(body.password));
+      const db = await accountsDb();
+      await limit(db, `recover:${ip}`, 10, 3600);
+      await limit(db, `recover:${ip}:${email}`, 5, 900);
+      // One statement, so a code cannot be used twice.
+      const [row] = await db.query(
+        `update blog_summarizer.users set password = $3, recovery_hash = null
+         where email = $1 and recovery_hash = $2 returning id, email, name, created_at`,
+        [email, recoveryHash(code), hash],
+      );
+      if (!row) throw new UserError('That email and recovery code do not match.', 401);
+      // Whoever was signed in with the old password has to sign in again.
+      await db.query('delete from blog_summarizer.sessions where user_id = $1', [row.id]);
+      const next = await newRecoveryCode(db, row.id);
+      const account: Account = { id: row.id, email: row.email, name: row.name, password: '', createdAt: new Date(row.created_at).toISOString(), hasRecoveryCode: true };
+      return signIn(db, request, account, body.keep === true, next);
     }
 
     if (action === 'signout') {
@@ -122,9 +149,10 @@ export async function POST(request: NextRequest, { params }: Context) {
       return json({ user: publicUser({ ...user, name }) });
     }
 
-    if (action === 'password' || action === 'delete') {
+    if (action === 'password' || action === 'delete' || action === 'recovery-code') {
       await limit(db, `password:${user.id}`, 8, 900);
       if (!(await verifyPassword(password, user.password))) throw new UserError('Your current password is not right.', 403);
+      if (action === 'recovery-code') return json({ code: await newRecoveryCode(db, user.id) });
       if (action === 'password') {
         const hash = await hashPassword(newPassword(body.next));
         await db.query('update blog_summarizer.users set password = $2 where id = $1', [user.id, hash]);

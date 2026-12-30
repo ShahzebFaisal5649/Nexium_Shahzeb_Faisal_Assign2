@@ -2,15 +2,11 @@
  * History storage.
  *  - default: a JSON file (DATA_DIR, ./.data), falling back to memory on read-only hosts
  *  - Postgres when DATABASE_URL or POSTGRES_URL is set (tables in the blog_summarizer schema)
- *  - otherwise Supabase when SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are set
- *  - MongoDB additionally keeps the full article text when MONGODB_URI is set
  * Every row belongs to an anonymous owner, so visitors never see each other's history.
  */
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { MongoClient } from 'mongodb';
 import { getDb, type Db } from './db';
 import type { Meta, SummaryRecord } from './types';
 
@@ -90,34 +86,6 @@ export class FileStore implements Store {
   }
   clear(owner: string) {
     return this.change((rows) => rows.filter((r) => r.owner !== owner));
-  }
-}
-
-const check = <T extends { error: { message: string } | null }>(result: T): T => {
-  if (result.error) throw new Error(`Supabase: ${result.error.message}`);
-  return result;
-};
-
-export class SupabaseStore implements Store {
-  constructor(private client: SupabaseClient) {}
-  private table = () => this.client.from('summaries');
-
-  async save(owner: string, record: SummaryRecord) {
-    check(await this.table().upsert(
-      { id: record.id, owner, source_key: sourceKey(record), record, created_at: record.createdAt },
-      { onConflict: 'owner,source_key' },
-    ));
-  }
-  async list(owner: string) {
-    const { data } = check(await this.table().select('record').eq('owner', owner)
-      .order('created_at', { ascending: false }).limit(HISTORY_LIMIT));
-    return (data ?? []).map((row) => row.record as SummaryRecord);
-  }
-  async remove(owner: string, id: string) {
-    check(await this.table().delete().eq('owner', owner).eq('id', id));
-  }
-  async clear(owner: string) {
-    check(await this.table().delete().eq('owner', owner));
   }
 }
 
@@ -204,34 +172,8 @@ let store: Store | undefined;
 export function getStore(): Store {
   if (store) return store;
   if (process.env.DATABASE_URL || process.env.POSTGRES_URL) return (store = new PostgresStore(() => getDb()!));
-  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  store = url && key
-    ? new SupabaseStore(createClient(url, key, { auth: { persistSession: false } }))
-    : new FileStore(path.join(/* turbopackIgnore: true */ process.env.DATA_DIR || '.data', 'history.json'));
+  store = new FileStore(path.join(/* turbopackIgnore: true */ process.env.DATA_DIR || '.data', 'history.json'));
   return store;
-}
-
-let mongo: Promise<MongoClient> | undefined;
-
-async function articles() {
-  const uri = process.env.MONGODB_URI;
-  if (!uri) return null;
-  mongo ??= new MongoClient(uri, { serverSelectionTimeoutMS: 4000 }).connect().catch((error) => {
-    mongo = undefined;
-    throw error;
-  });
-  return (await mongo).db().collection('articles');
-}
-
-/** Optional full-text archive. A failure here never fails the request. */
-export async function archive(action: (collection: NonNullable<Awaited<ReturnType<typeof articles>>>) => Promise<unknown>) {
-  try {
-    const collection = await articles();
-    if (collection) await action(collection);
-  } catch (error) {
-    console.error('MongoDB archive failed:', (error as Error).message);
-  }
 }
 
 /** Where signed-in history lives. Only call with a signed-in owner. */

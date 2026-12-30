@@ -33,6 +33,7 @@ export interface User {
   name: string;
   email: string;
   createdAt: string;
+  hasRecoveryCode?: boolean;
 }
 
 export interface SummaryRecord {

@@ -211,11 +211,11 @@ function useLibraryState() {
 
   /** Sign up or in. With `keep`, what this device saved moves into the account. */
   const enter = useCallback(
-    async (action: 'signup' | 'signin', form: { email: string; password: string; name?: string; keep: boolean }) => {
+    async (action: 'signup' | 'signin' | 'recover', form: { email: string; password: string; name?: string; code?: string; keep: boolean }) => {
       const local = form.keep ? readLocal(storage()) : [];
       const follows = form.keep ? readFeeds(storage()) : [];
       const lists = form.keep ? readCollections(storage()) : [];
-      await api(`/api/auth/${action}`, 'POST', form);
+      const { recoveryCode } = await api<{ recoveryCode?: string }>(`/api/auth/${action}`, 'POST', form);
       try {
         for (const list of lists) await api('/api/collections', 'POST', list);
         for (const feed of follows) await api('/api/wire', 'POST', feed);
@@ -237,6 +237,7 @@ function useLibraryState() {
         toast(`Signed in, but the summaries on this device could not all be moved: ${(error as Error).message}`, { bad: true });
       }
       await load();
+      return recoveryCode;
     },
     [load, toast],
   );

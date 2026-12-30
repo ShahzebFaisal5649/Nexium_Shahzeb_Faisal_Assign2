@@ -50,7 +50,7 @@ describe('following blogs and public links', () => {
 
   beforeAll(async () => {
     dir = await mkdtemp(path.join(tmpdir(), 'blog-wire-'));
-    for (const name of ['GEMINI_API_KEY', 'SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'MONGODB_URI', 'DATABASE_URL', 'POSTGRES_URL', 'PGLITE_DIR', 'VERCEL']) vi.stubEnv(name, '');
+    for (const name of ['GEMINI_API_KEY', 'DATABASE_URL', 'POSTGRES_URL', 'PGLITE_DIR', 'VERCEL']) vi.stubEnv(name, '');
     vi.stubEnv('DATA_DIR', dir);
     wire = await import('@/app/api/wire/route');
     share = await import('@/app/api/share/route');

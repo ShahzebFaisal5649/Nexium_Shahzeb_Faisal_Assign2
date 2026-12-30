@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { identity, requireUser, ownerOf } from '@/lib/auth';
 import { UserError } from '@/lib/errors';
 import { assertSameOrigin, clientIp, errorResponse, rateLimit, readJson } from '@/lib/http';
-import { accountStore, archive, getStore, matches } from '@/lib/store';
+import { accountStore, getStore, matches } from '@/lib/store';
 import { cleanMeta, cleanRecord, ID } from '@/lib/validate';
 
 export const runtime = 'nodejs';
@@ -30,10 +30,8 @@ export async function DELETE(request: NextRequest) {
     const id = request.nextUrl.searchParams.get('id');
     if (id) {
       await store.remove(who.owner, id);
-      await archive((articles) => articles.deleteMany({ owner: who.owner, recordId: id }));
     } else if (request.nextUrl.searchParams.get('all') === '1') {
       await store.clear(who.owner);
-      await archive((articles) => articles.deleteMany({ owner: who.owner }));
     } else {
       return NextResponse.json({ error: 'Say which entry to delete.' }, { status: 400 });
     }

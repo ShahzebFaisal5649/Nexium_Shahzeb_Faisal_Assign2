@@ -14,7 +14,7 @@ export interface Db {
   close(): Promise<void>;
 }
 
-const VERSION = 2;
+const VERSION = 3;
 
 export const SCHEMA = [
   `create table if not exists blog_summarizer.meta (id int primary key, version int not null)`,
@@ -72,6 +72,8 @@ export const SCHEMA = [
      count int not null,
      reset_at timestamptz not null
    )`,
+  // Version 3: hash of the one-time code that resets a forgotten password.
+  `alter table blog_summarizer.users add column if not exists recovery_hash text`,
 ];
 
 async function connectPg(url: string): Promise<Db> {

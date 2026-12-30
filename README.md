@@ -55,12 +55,8 @@ Copy `.env.example` to `.env.local`. All values are optional.
 | --- | --- |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Written, bilingual summaries |
 | `DATABASE_URL` (or `POSTGRES_URL`) | Accounts and server-side history in Postgres. Tables are created in the `blog_summarizer` schema on first use |
-| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Signed-out history in Supabase when there is no `DATABASE_URL`. Run [`supabase/schema.sql`](supabase/schema.sql) first |
-| `MONGODB_URI` | Also store the full article text |
 | `DATA_DIR` | Folder for local data (default `.data`) |
 | `PGLITE_DIR` | Use the embedded database under `next start`. In development it is used automatically |
-
-`NEXT_PUBLIC_SUPABASE_URL` is still accepted for the URL. The service role key must never be given a `NEXT_PUBLIC_` name.
 
 Signed out, the browser keeps the last 100 summaries, so history works on hosts with a temporary disk (such as Vercel) without a database. In production without `DATABASE_URL` the app works signed out and says that accounts are unavailable.
 
@@ -76,7 +72,7 @@ Signed out, the browser keeps the last 100 summaries, so history works on hosts 
 | `GET /api/wire?url=` | Read a feed (no account needed) |
 | `GET`, `POST`, `DELETE /api/wire` | Signed in: the blogs you follow |
 | `GET`, `POST { id }`, `DELETE ?token=` `/api/share` | Signed in: your public links. A link opens at `/s/<token>` |
-| `GET /api/auth/me`, `POST /api/auth/{signup,signin,signout,profile,password,delete}` | Accounts |
+| `GET /api/auth/me`, `POST /api/auth/{signup,signin,recover,signout,profile,password,recovery-code,delete}` | Accounts |
 | `GET`, `POST`, `PATCH`, `DELETE /api/collections` | Signed in: collections |
 
 ## Security
@@ -84,7 +80,7 @@ Signed out, the browser keeps the last 100 summaries, so history works on hosts 
 - Only `http` and `https` on standard ports. Private, loopback, link-local and other reserved addresses are refused. The check runs on the address actually connected to, and again on every redirect.
 - Page downloads are limited in size (after decompression), time, redirects and content type.
 - Signed out, server history is separated per browser with a random `httpOnly` cookie. It is never a shared list.
-- Accounts use salted scrypt password hashes and server-side sessions stored by hash. Sign-in and sign-up are rate limited in the database. There is no email verification or password reset.
+- Accounts use salted scrypt password hashes and server-side sessions stored by hash. Sign-in and sign-up are rate limited in the database. No email is sent and addresses are not verified. A forgotten password is reset at `/recover` with a one-time recovery code, shown at sign-up, after each reset, or made in Settings; without the code the account cannot be recovered.
 - Cross-site writes are rejected, requests are rate limited per server instance, and security headers including a Content Security Policy are set.
 - Feeds are fetched with the same address checks as articles, and parsed without patterns that slow down on broken input.
 - A public link holds a copy of the summary only. It has a random 144-bit address, is marked `noindex`, and is removed when you delete the summary or your account.
@@ -98,7 +94,7 @@ npm test
 npm run build
 ```
 
-Gemini and Supabase are tested against stand-ins, accounts against PGlite. Tests never call a real service.
+Gemini is tested against a stand-in, accounts against PGlite. Tests never call a real service.
 
 ## Limitations
 
