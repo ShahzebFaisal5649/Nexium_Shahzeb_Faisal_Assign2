@@ -11,7 +11,7 @@ const csp = [
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
-  "frame-ancestors 'none'",
+  "frame-ancestors 'self' https://my-portfolio-hazel-seven-40.vercel.app",
 ].join('; ');
 
 /** @type {import('next').NextConfig} */
@@ -29,7 +29,6 @@ module.exports = {
           { key: 'Content-Security-Policy', value: csp },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-          { key: 'X-Frame-Options', value: 'DENY' },
         ],
       },
     ];
